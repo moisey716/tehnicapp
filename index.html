@@ -1,0 +1,92 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Перегон"><title>Перегон</title>
+<style>
+:root{--bg:#f2f4f8;--card:#fff;--ink:#14181f;--mute:#55606e;--soft:#e3e8f2;--blue:#1849c6;--ok:#11703a;--warn:#9a4d00;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#10141b;--card:#1b212b;--ink:#eef1f6;--mute:#a7b0be;--soft:#2a3240;--blue:#8fb0ff;--ok:#6fd398;--warn:#ffb45e}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:520px;margin:auto;padding:16px;display:flex;flex-direction:column;gap:10px}h1{margin:0;font-size:26px}
+.card{background:var(--card);border-radius:16px;padding:12px}.mute{color:var(--mute);font-size:14px}.warn{color:var(--warn);font-weight:600;font-size:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center}
+button{min-height:46px;border:0;border-radius:12px;padding:0 14px;background:var(--soft);color:var(--ink);font:600 15px system-ui}
+.p{background:var(--blue);color:var(--bg)}.on{background:var(--ink);color:var(--bg)}.row>.g{flex:1}
+input,textarea,select{width:100%;padding:12px;font:16px system-ui;border-radius:12px;border:1px solid var(--soft);background:var(--card);color:var(--ink)}
+</style></head><body><main id="m"></main>
+<script>
+const KEY='peregon1',$=id=>document.getElementById(id);
+let S={cars:[],loc:4,days:30};try{S=JSON.parse(localStorage.getItem(KEY))||S}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('Не удалось сохранить данные на телефоне')}};
+const BR=[[/GAC|JETOUR|SOUEAST|VOTOUR|EVOLUTE|DASHING|I-SPACE/,4],[/CHANGAN|DEEPAL|HONGQI|VOYAH/,3],[/OMODA|GEELY|JEELY|COOLRAY|NORDCROSS|JAECOO|JELAND/,2],[/TENET|LIXIANG|SOLLERS/,1]];
+const PLACES=['ЦС','Буфер/демо','За мото','Допка','Антикор','Мойка','Мойка ЦС','Полировка','Шоурум','Зона выдачи','Ремзона','Шиномонтаж','Оклейка про','Стекляшка','У штаба'];
+const lat=s=>s.toUpperCase().replace(/[АВЕКМНОРСТХ]/g,c=>'ABEKMHOPCTX'['АВЕКМНОРСТХ'.indexOf(c)]);
+const locOf=m=>(BR.find(b=>b[0].test(lat(m)))||[0,0])[1];
+const need2=m=>/JETOUR|DASHING|SOUEAST|VOTOUR|OMODA|JAECOO|JELAND/.test(lat(m));
+const short=c=>c.vin.slice(/JETOUR T1/.test(lat(c.model))?-5:-6);
+const esc=s=>String(s||'').replace(/[&<>"]/g,x=>'&#'+x.charCodeAt(0)+';');
+const day=d=>d?d.slice(8)+'.'+d.slice(5,7):'';
+const today=()=>new Date().toLocaleDateString('sv');
+const gap=(a,b)=>(new Date(b)-new Date(a))/864e5;
+const stages=m=>['ПСО-1','Антикор',...(need2(m)?['ПСО-2']:[]),'Мойка','Полировка'].map(n=>({n,d:false}));
+function newCar(model,vin){const c={id:Date.now()+Math.random(),model,vin,date:'',time:'',place:'',note:'',st:'active',steps:stages(model)};S.cars.push(c);return c}
+const DB=new Promise((ok,no)=>{const o=indexedDB.open('peregon',1);o.onupgradeneeded=()=>o.result.createObjectStore('p');o.onsuccess=()=>ok(o.result);o.onerror=()=>no(o.error)});
+const photo=(mode,fn)=>DB.then(d=>new Promise((ok,no)=>{const t=d.transaction('p',mode),q=fn(t.objectStore('p'));t.oncomplete=()=>ok(q.result);t.onabort=t.onerror=()=>no(t.error)}));
+const showPhoto=id=>photo('readonly',s=>s.get(id)).then(u=>{const i=$('ph');if(u&&i&&cur.id==id){i.src=u;i.hidden=false}}).catch(()=>{});
+function addPhoto(f){if(!f)return;const id=cur.id,i=new Image(),u=URL.createObjectURL(f);i.onload=()=>{const k=Math.min(1,1200/Math.max(i.width,i.height)),v=document.createElement('canvas');v.width=i.width*k;v.height=i.height*k;v.getContext('2d').drawImage(i,0,0,v.width,v.height);URL.revokeObjectURL(u);
+ photo('readwrite',s=>s.put(v.toDataURL('image/jpeg',.75),id)).then(()=>showPhoto(id),()=>alert('Не удалось сохранить фото'))};i.onerror=()=>alert('Не удалось открыть фото');i.src=u}
+const dropPhoto=id=>photo('readwrite',s=>s.delete(id)).catch(()=>{});
+function tidy(){if(S.days)S.cars=S.cars.filter(c=>{const old=c.st=='arch'&&gap(c.gone,today())>=S.days;if(old)dropPhoto(c.id);return !old});
+ S.cars.forEach(c=>c.steps.forEach(s=>{if(s.n=='ПСО-2'&&s.d&&gap(s.at,today())>10)s.d=false}));save()}
+let view='list',cur,q='';
+const go=(v,id)=>{view=v;if(id)cur=S.cars.find(c=>c.id==id);render();scrollTo(0,0)};
+const btn=(t,a,cl='')=>`<button class="${cl}" onclick="${a}">${t}</button>`;
+const head=t=>`<div class="row">${btn('‹ Назад',"go('list')")}<h1>${t}</h1></div>`;
+function item(c){const left=c.steps.filter(s=>!s.d).map(s=>s.n),p=c.steps.find(s=>s.n=='ПСО-2'&&s.d);
+ return `<div class="card" onclick="go('car',${c.id})"><div class="row"><b>${esc(c.model)} · ${esc(short(c))}</b><b>${day(c.date)} ${esc(c.time)}${c.old?` (${day(c.old)})`:''}</b></div>
+ <div class="mute">${esc(c.place||'Место не указано')}${c.again?' · повторная продажа':''}</div><div class="mute">${left.length?'Осталось: '+esc(left.join(', ')):'Всё готово'}</div>${c.note?`<div class="mute">${esc(c.note)}</div>`:''}
+ ${p&&c.date&&gap(p.at,c.date)>10?'<div class="warn">ПСО-2 истечёт до выдачи</div>':''}</div>`}
+const sorted=st=>S.cars.filter(c=>c.st==st).sort((a,b)=>((a.date||'9')+a.time.padStart(5,'0')).localeCompare((b.date||'9')+b.time.padStart(5,'0')));
+function list(){const a=sorted('active').filter(c=>(q?short(c).includes(q):locOf(c.model)==S.loc||!locOf(c.model)));
+ $('list').innerHTML=a.map(item).join('')||'<div class="card mute">Машин нет. Нажмите «Вставить» и добавьте строки из таблицы.</div>'}
+function render(){const m=$('m'),c=cur;
+ if(view=='list'){m.innerHTML=`<h1>Выдачи</h1><div class="row">${[1,2,3,4].map(i=>btn('Лок. '+i,`S.loc=${i};save();render()`,'g '+(S.loc==i?'on':''))).join('')}</div>
+ <input inputmode="numeric" placeholder="Поиск по цифрам VIN" value="${esc(q)}" oninput="q=this.value.trim();list()"><div id="list" style="display:contents"></div>
+ ${btn('＋ Вставить из таблицы или MAX',"go('paste')",'p')}<div class="row">${btn('Передача смены',"go('shift')",'g')}${btn('Лист ожидания '+sorted('wait').length,"go('wait')",'g')}</div>
+ <div class="row">${btn('Архив',"go('arch')",'g')}${btn('Копия данных',"go('backup')",'g')}</div>`;list()}
+ if(view=='car')m.innerHTML=head(esc(short(c)))+`<div class="row"><b>${esc(c.model)}</b>${btn('Изменить',"go('edit')")}</div><div class="mute">${esc(c.vin)} · выдача ${day(c.date)||'не назначена'} ${esc(c.time)}</div>
+ <img id="ph" hidden alt="Фото машины" style="width:100%;border-radius:16px"><label class="card">Добавить или заменить фото<input type="file" accept="image/*" onchange="addPhoto(this.files[0])"></label>
+ <label>Где машина<select onchange="cur.place=this.value;save()"><option value="">не указано</option>${[...new Set([...PLACES,c.place].filter(Boolean))].map(p=>`<option ${p==c.place?'selected':''}>${esc(p)}</option>`).join('')}</select></label>
+ <div class="card">${c.steps.map((s,i)=>`<div class="row" style="margin:4px 0">${btn(`<span style="color:var(--${s.d?'ok':'warn'})">${s.d?'✓ готово':'○ осталось'}</span> · ${esc(s.n)}`,`tog(${i})`,'g')}</div>`).join('')}</div>
+ ${c.note?`<div class="card">${esc(c.note)}</div>`:''}${btn('Скопировать подпись к фото','caption()','p')}<div class="row">${btn('Выдана','issue()','g')}${btn('Отказ клиента','refuse()','g')}</div>`;
+ if(view=='car')showPhoto(c.id);
+ if(view=='edit')m.innerHTML=`<h1>Изменить</h1>`+[['model','Марка и модель'],['vin','VIN'],['date','Дата выдачи','date'],['time','Время','time'],['note','Заметка']].map(f=>`<label>${f[1]}<input id="${f[0]}" type="${f[2]||'text'}" value="${esc(c[f[0]])}"></label>`).join('')
+ +`<label>Этапы и допы, по одному в строке<textarea id="steps" rows="9">${esc(c.steps.map(s=>s.n).join('\n'))}</textarea></label>${btn('Сохранить','apply()','p')}${btn('Отмена',"go('car')")}`;
+ if(view=='paste')m.innerHTML=head('Вставить')+`<div class="mute">Строки из таблицы (с VIN) или одно сообщение из MAX. Новую машину без таблицы: марка и VIN.</div><textarea id="t" rows="9"></textarea>${btn('Добавить','paste()','p')}`;
+ if(view=='shift'){const txt=sorted('active').filter(c=>locOf(c.model)==S.loc&&(c.place||c.note)).map(line).join('\n\n'),room=S.cars.filter(c=>c.st=='base'&&c.place=='Шоурум'&&locOf(c.model)==S.loc).map(line).join('\n\n');
+  m.innerHTML=head('Смена')+`<div class="mute">Машины локации ${S.loc}, у которых указано место или заметка. Текст можно поправить.</div><textarea id="t" rows="18">${esc(txt+(room?'\n\nШОУ РУМ:\n\n'+room:''))}</textarea>${btn('Скопировать для MAX',"copy($('t').value)",'p')}`}
+ if(view=='wait'||view=='arch')m.innerHTML=head(view=='wait'?'Ожидание':'Архив')+(view=='arch'?`<label>Удалять навсегда через, дней (0 = никогда)<input type="number" min="0" value="${S.days}" onchange="S.days=Math.max(0,+this.value);save()"></label>`:'')
+ +sorted(view).map(c=>`<div class="card"><b>${esc(c.model)} · ${esc(short(c))}</b>`+(view=='wait'?`<select onchange="park(${c.id},this.value)"><option value="">Куда поставили?</option>${PLACES.map(p=>`<option>${p}</option>`).join('')}</select>`:`<div class="row">${btn('Вернуть',`back(${c.id})`,'g')}${btn('Удалить',`del(${c.id})`,'g')}</div>`)+'</div>').join('');
+ if(view=='backup')m.innerHTML=head('Копия')+`<div class="mute">Скопируйте текст и сохраните в Заметках. Для восстановления вставьте его сюда. Фото в копию не входят.</div><textarea id="t" rows="10">${esc(JSON.stringify(S))}</textarea>${btn('Скопировать',"copy($('t').value)",'p')}${btn('Восстановить','restore()')}`}
+const line=c=>`${c.model} ${short(c)} - ${[c.place,c.steps.some(s=>!s.d)?'осталось '+c.steps.filter(s=>!s.d).map(s=>s.n).join(', '):'всё готово',c.note].filter(Boolean).join(', ')}${c.date?`\nвыдача ${day(c.date)} ${c.time}`:''}`;
+const copy=t=>navigator.clipboard.writeText(t).then(()=>alert('Скопировано'),()=>prompt('Скопируйте вручную',t));
+function tog(i){const s=cur.steps[i];s.d=!s.d;s.at=today();save();render()}
+function caption(){const t=prompt('Подпись к фото',short(cur)+' '+cur.place.toLowerCase());if(t)copy(t)}
+function issue(){if(confirm('Машина выдана?')){cur.st='arch';cur.gone=today();save();go('list')}}
+function refuse(){if(confirm('Клиент отказался?')){cur.st='wait';cur.date=cur.time=cur.old='';save();go('wait')}}
+function park(id,p){if(!p)return;const c=S.cars.find(c=>c.id==id);c.place=p;c.st='base';save();render()}
+function back(id){S.cars.find(c=>c.id==id).st='active';save();render()}
+function del(id){if(confirm('Удалить все данные о машине навсегда?')){S.cars=S.cars.filter(c=>c.id!=id);dropPhoto(id);save();render()}}
+function apply(){const v=k=>$(k).value.trim();if(!v('vin'))return alert('Укажите VIN');if(v('date')!=cur.date&&cur.date)cur.old=cur.date;
+ ['model','vin','date','time','note'].forEach(k=>cur[k]=v(k));cur.steps=v('steps').split('\n').map(x=>x.trim()).filter(Boolean).map(n=>cur.steps.find(s=>s.n==n)||{n,d:false});save();go('car')}
+function revive(c){if(c.st=='active')return;c.again=true;c.st='active';if(confirm(short(c)+': снова сделать мойку и полировку?'))c.steps.forEach(s=>{if(/Мойка|Полировка/.test(s.n))s.d=false})}
+function paste(){const text=$('t').value;let n=0;
+ text.split('\n').forEach(l=>{const v=lat(l).match(/\b(?=[A-Z]*\d)[A-Z0-9]{17}\b/);if(!v)return;const d=l.match(/(\d\d)\.(\d\d)\.(\d\d(?:\d\d)?)/),t=l.match(/\b\d{1,2}:\d\d\b/);
+  let c=S.cars.find(c=>c.vin==v[0]);const model=l.split('\t')[0].trim();
+  if(!c)c=newCar(l.includes('\t')?model:l.slice(0,v.index).trim(),v[0]);else revive(c);
+  if(d){const iso=`${d[3].length==2?'20':''}${d[3]}-${d[2]}-${d[1]}`;if(c.date&&c.date!=iso)c.old=c.date;c.date=iso}if(t)c.time=t[0];n++});
+ if(!n){const f=S.cars.filter(c=>text.includes(short(c)));
+  if(f.length!=1)return alert(f.length?'Найдено несколько машин, откройте нужную из списка':'Машина не найдена. Сначала добавьте её строкой с полным VIN.');
+  revive(f[0]);f[0].note=text.trim();save();return go('car',f[0].id)}
+ save();alert('Обработано машин: '+n);go('list')}
+function restore(){try{const d=JSON.parse($('t').value);if(!Array.isArray(d.cars))throw 0;if(confirm('Заменить все данные этой копией?')){S=d;save();go('list')}}catch(e){alert('Это не похоже на копию данных')}}
+tidy();render();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view=='list'){tidy();render()}});
+if(navigator.serviceWorker)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
