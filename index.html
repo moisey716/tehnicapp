@@ -12,6 +12,7 @@ button{min-height:46px;border:0;border-radius:12px;padding:0 14px;background:var
 input,textarea,select{width:100%;padding:12px;font:16px system-ui;border-radius:12px;border:1px solid var(--soft);background:var(--card);color:var(--ink)}
 main{padding-bottom:96px}nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--soft)}
 nav button{flex:1;background:none;font-size:12px;min-height:54px;padding:2px}nav button.on{background:var(--soft);color:var(--blue)}
+.card.done{background:#b9ebc8;color:#0b3319}.done .mute{color:#0b3319}
 </style></head><body><main id="m"></main><nav id="nav"></nav>
 <script>
 const KEY='peregon1',$=id=>document.getElementById(id);
@@ -42,12 +43,13 @@ const go=(v,id)=>{view=v;if(id)cur=S.cars.find(c=>c.id==id);render();scrollTo(0,
 const btn=(t,a,cl='')=>`<button class="${cl}" onclick="${a}">${t}</button>`;
 const head=t=>`<div class="row">${['wait','arch','backup'].includes(view)?btn('‹ Назад',"go('more')"):''}<h1>${t}</h1></div>`;
 function item(c){const left=c.steps.filter(s=>!s.d).map(s=>s.n),p=c.steps.find(s=>s.n=='ПСО-2'&&s.d);
- return `<div class="card" style="display:flex;gap:10px" onclick="go('car',${c.id})"><img data-id="${c.id}" hidden alt="" style="width:72px;height:72px;flex:none;object-fit:cover;border-radius:10px"><div style="flex:1;min-width:0"><div class="row"><b>${esc(c.model)} · ${esc(short(c))}</b><b>${day(c.date)} ${esc(c.time)}${c.old?` (${day(c.old)})`:''}</b></div>
- <div class="mute">${c.seller?'Продавец: '+esc(c.seller):''}</div><div class="mute">${esc(c.place||'Место не указано')}${c.again?' · повторная продажа':''}</div><div class="mute">${left.length?'Осталось: '+esc(left.join(', ')):'Всё готово'}</div>${c.note?`<div class="mute">${esc(c.note)}</div>`:''}
+ return `<div class="card${c.st=='arch'?' done':''}" style="display:flex;gap:10px" onclick="go('car',${c.id})"><img data-id="${c.id}" hidden alt="" style="width:72px;height:72px;flex:none;object-fit:cover;border-radius:10px"><div style="flex:1;min-width:0"><div class="row"><b>${esc(c.model)} · ${esc(short(c))}</b><b>${day(c.date)} ${esc(c.time)}${c.old?` (${day(c.old)})`:''}</b></div>
+ ${c.st=='arch'?'<b>✓ Выдана</b>':c.zone?'<b>В зоне выдачи</b>':''}<div class="mute">${c.seller?'Продавец: '+esc(c.seller):''}</div><div class="mute">${esc(c.place||'Место не указано')}${c.again?' · повторная продажа':''}</div><div class="mute">${left.length?'Осталось: '+esc(left.join(', ')):'Всё готово'}</div>${c.note?`<div class="mute">${esc(c.note)}</div>`:''}
  ${p&&c.date&&gap(p.at,c.date)>10?'<div class="warn">ПСО-2 истечёт до выдачи</div>':''}</div></div>`}
 const thumbs=()=>document.querySelectorAll('img[data-id]').forEach(i=>photo('readonly',s=>s.get(+i.dataset.id)).then(u=>{if(u){i.src=u;i.hidden=false}}).catch(()=>{}));
-const sorted=st=>S.cars.filter(c=>c.st==st).sort((a,b)=>((a.date||'9')+a.time.padStart(5,'0')).localeCompare((b.date||'9')+b.time.padStart(5,'0')));
-function list(){const a=sorted('active').filter(c=>(q?short(c).includes(q):locOf(c.model)==S.loc||!locOf(c.model)));
+const byDate=(a,b)=>((a.date||'9')+a.time.padStart(5,'0')).localeCompare((b.date||'9')+b.time.padStart(5,'0'));
+const sorted=st=>S.cars.filter(c=>c.st==st).sort(byDate);
+function list(){const a=S.cars.filter(c=>c.st=='active'||c.st=='arch'&&c.gone==today()).sort(byDate).filter(c=>(q?short(c).includes(q):locOf(c.model)==S.loc||!locOf(c.model)));
  $('list').innerHTML=a.map(item).join('')||'<div class="card mute">Машин нет. Нажмите «Обновить» или вкладку «Добавить».</div>';thumbs()}
 function render(){const m=$('m'),c=cur;
  if(view=='list'){m.innerHTML=`<div class="row"><h1>Выдачи</h1>${btn('↻ Обновить','link()?sync():connect()')}</div><div id="st" class="mute">${status}</div>
@@ -61,7 +63,7 @@ function render(){const m=$('m'),c=cur;
  <div class="mute">Продавец: ${esc(c.seller)||'не указан'}</div>
  <label>Где машина<select onchange="cur.place=this.value;save()"><option value="">не указано</option>${[...new Set([...PLACES,c.place].filter(Boolean))].map(p=>`<option ${p==c.place?'selected':''}>${esc(p)}</option>`).join('')}</select></label>
  <div class="card">${c.steps.map((s,i)=>`<div class="row" style="margin:4px 0">${btn(`<span style="color:var(--${s.d?'ok':'warn'})">${s.d?'✓ готово':'○ осталось'}</span> · ${esc(s.n)}`,`tog(${i})`,'g')}</div>`).join('')}</div>
- ${c.note?`<div class="card">${esc(c.note)}</div>`:''}${btn('Скопировать подпись к фото','caption()','p')}<div class="row">${btn('Выдана','issue()','g')}${btn('Отказ клиента','refuse()','g')}</div>`;
+ ${c.note?`<div class="card">${esc(c.note)}</div>`:''}${btn('Скопировать подпись к фото','caption()','p')}<div class="row">${c.st=='arch'?btn('Отменить «Выдана»',`back(${c.id});go('car',${c.id})`,'g'):btn('Выдана','issue()','g')+btn('Отказ клиента','refuse()','g')}</div>`;
  if(view=='car'||view=='edit')showPhoto(c.id);
  if(view=='edit')m.innerHTML=`<h1>Изменить</h1><img id="ph" hidden alt="Фото машины" style="width:100%;border-radius:16px"><label class="card">Добавить или заменить фото<input type="file" accept="image/*" onchange="addPhoto(this.files[0])"></label>`+[['model','Марка и модель'],['vin','VIN'],['date','Дата выдачи','date'],['time','Время','time'],['seller','Продавец'],['note','Заметка']].map(f=>`<label>${f[1]}<input id="${f[0]}" type="${f[2]||'text'}" value="${esc(c[f[0]])}"></label>`).join('')
  +`<label>Этапы и допы, по одному в строке<textarea id="steps" rows="9">${esc(c.steps.map(s=>s.n).join('\n'))}</textarea></label>${btn('Сохранить','apply()','p')}${btn('Отмена',"go('car')")}`;
@@ -99,10 +101,10 @@ async function loadFile(f){if(!f)return;try{await lib()}catch(e){return alert('�
  let rows;try{const w=XLSX.read(await f.arrayBuffer());const sh=w.Sheets['График выдач'];if(!sh)return alert('В файле нет листа «График выдач»');rows=XLSX.utils.sheet_to_json(sh,{header:1,raw:true})}catch(e){return alert('Не удалось прочитать файл')}
  merge(rows,true)}
 function merge(rows,say){const found={};rows.forEach(x=>{const vin=lat(String(x[4]||'')).trim(),date=isoDate(x[2]);if(!/^(?=.*\d)[A-Z0-9]{17}$/.test(vin)||!date)return;const p=found[vin];
-  if(!p||date>=p.date)found[vin]={vin,date,time:hhmm(x[3]),model:String(x[0]||'').trim(),seller:String(x[1]||'').trim(),old:p&&p.date<date?p.date:p&&p.old};else if(!p.old||date>p.old)p.old=date});
+  if(!p||date>=p.date)found[vin]={vin,date,time:hhmm(x[3]),model:String(x[0]||'').trim(),seller:String(x[1]||'').trim(),zone:x[5],old:p&&p.date<date?p.date:p&&p.old};else if(!p.old||date>p.old)p.old=date});
  let added=0,upd=0;Object.values(found).filter(n=>n.date>=today()).forEach(n=>{let c=S.cars.find(c=>c.vin==n.vin);
   if(!c){c=newCar(n.model,n.vin);c.old=n.old;added++}else{if(c.st!='active'){if(n.date<=(c.tab||''))return;revive(c)}upd++}
-  if(n.date!=c.tab){if(c.date&&c.date!=n.date)c.old=c.date;c.date=n.date}c.tab=n.date;c.time=n.time;if(n.seller)c.seller=n.seller});
+  if(n.date!=c.tab){if(c.date&&c.date!=n.date)c.old=c.date;c.date=n.date}c.tab=n.date;c.time=n.time;if(n.seller)c.seller=n.seller;if(n.zone!==undefined)c.zone=!!n.zone});
  tidy();if(say)alert(`Новых машин: ${added}, проверено уже добавленных: ${upd}`);if(view=='list')render()}
 const UK='peregon_url';let status='',last=0,busy=false;
 const link=()=>{try{return localStorage.getItem(UK)||''}catch(e){return ''}};
