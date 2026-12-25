@@ -81,7 +81,9 @@ function render(){const m=$('m'),c=cur;
  if(view=='car'||view=='edit')showPhoto(c.id);
  if(view=='edit')m.innerHTML=`<h1>Изменить</h1><img id="ph" hidden alt="Фото машины" style="width:100%;border-radius:16px"><label class="card">Добавить или заменить фото<input type="file" accept="image/*" onchange="addPhoto(this.files[0])"></label>`+[['model','Марка и модель'],['vin','VIN'],['date','Дата выдачи','date'],['time','Время','time'],['seller','Продавец'],['charge','Зарядка, %','number'],['note','Заметка']].map(f=>`<label>${f[1]}<input id="${f[0]}" type="${f[2]||'text'}" value="${esc(c[f[0]])}"></label>`).join('')
  +`<label>Этапы и допы, по одному в строке<textarea id="steps" rows="9">${esc(c.steps.map(s=>s.n).join('\n'))}</textarea></label>${btn('Сохранить','apply()','p')}${btn('Отмена',"go('car')")}`;
- if(view=='paste')m.innerHTML=head('Вставить')+`<div class="mute">Строки из таблицы (с VIN) или одно сообщение из MAX. Новую машину без таблицы: марка и VIN.</div><textarea id="t" rows="9"></textarea>${btn('Добавить','paste()','p')}`;
+ if(view=='paste')m.innerHTML=head('Вставить')+`<div class="mute">Строки из таблицы (с VIN) или одно сообщение из MAX. Новую машину без таблицы: марка и VIN.</div><textarea id="t" rows="9"></textarea>${btn('Добавить','paste()','p')}<div class="sec">Или фото: скриншоты чата и письма</div><label class="card">Выбрать фото<input type="file" accept="image/*" multiple onchange="scan(this.files)"></label><div id="os" class="mute"></div>`;
+ if(view=='review')m.innerHTML=head('Проверьте')+(P.map((p,i)=>`<div class="card"><label style="flex-direction:row;align-items:center"><input type="checkbox" id="ck${i}" checked style="width:22px;height:22px">${esc(p.title)}</label><div class="mute">${esc(p.info)}</div><textarea id="tx${i}" rows="${p.letter?7:3}">${esc(p.text)}</textarea></div>`).join('')||'<div class="card mute">Машины не найдены</div>')
+ +`<details class="card"><summary>Распознанный текст</summary><div class="mute" style="white-space:pre-wrap">${esc(raw)}</div></details>`+(P.length?btn('Применить','applyScan()','p'):'');
  if(view=='shift'){m.innerHTML=head('Смена')+[['Общий чат',false],['Чат EVOLUTE',true]].map((g,i)=>`<b>${g[0]}</b><textarea id="t${i}" rows="12">${esc(handover(g[1]))}</textarea>${btn('Скопировать: '+g[0],`copy($('t${i}').value)`,'p')}`).join('')}
  if(view=='wait'||view=='arch')m.innerHTML=head(view=='wait'?'Ожидание':'Архив')+(view=='arch'?`<label>Удалять навсегда через, дней (0 = никогда)<input type="number" min="0" value="${S.days}" onchange="S.days=Math.max(0,+this.value);save()"></label>`:'')
  +sorted(view).map(c=>`<div class="card"><b>${esc(c.model)} · ${esc(short(c))}</b>`+(view=='wait'?`<select onchange="park(${c.id},this.value)"><option value="">Куда поставили?</option>${PLACES.map(p=>`<option>${p}</option>`).join('')}</select>`:`<div class="row">${btn('Вернуть',`back(${c.id})`,'g')}${btn('Удалить',`del(${c.id})`,'g')}</div>`)+'</div>').join('');
@@ -142,6 +144,28 @@ function remind(id){const t=tasks().find(t=>t.id==id),d=t.at.slice(0,10).split('
  location.href='shortcuts://run-shortcut?name='+encodeURIComponent('Перегон')+'&input=text&text='+encodeURIComponent(t.text.replace(/\n/g,' ')+'\n'+d)}
 const taskCard=t=>{const late=!t.done&&t.at&&new Date(t.at)<new Date();return `<div class="card"><div style="${t.done?'text-decoration:line-through;opacity:.6':''}">${esc(t.text)}</div>${t.at?`<div class="${late?'warn':'mute'}">🕒 ${day(t.at.slice(0,10))} в ${t.at.slice(11)}</div>`:''}
  <div class="row" style="margin-top:8px">${btn(t.done?'Вернуть':'✅ Готово',`doneTask(${t.id})`,'g')}${t.at&&!t.done?btn('🔔 На iPhone',`remind(${t.id})`,'g'):''}${btn('🗑',`delTask(${t.id})`)}</div></div>`};
+let P=[],raw='';
+const ocrLib=()=>window.Tesseract?Promise.resolve():new Promise((ok,no)=>{const x=document.createElement('script');x.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';x.onload=ok;x.onerror=()=>{x.remove();no()};document.head.append(x)});
+async function scan(files){if(!files.length)return;const say=t=>{const e=$('os');if(e)e.textContent=t};P=[];raw='';
+ try{say('Загружаю распознавание, в первый раз это дольше…');await ocrLib();const w=await Tesseract.createWorker(['rus','eng']);
+  for(let i=0;i<files.length;i++){say(`Читаю фото ${i+1} из ${files.length}…`);const t=(await w.recognize(files[i])).data.text;raw+=t+'\n';readText(t)}
+  await w.terminate();go('review')}catch(e){say('Не удалось распознать. Проверьте интернет и попробуйте ещё раз.')}}
+const DOP=/антикор|сетк|ковр|коврик|брызг|шиномонтаж|резин|автошин|тониров|защит|сигнал|оклейк|брониров|керамик|полиров|набор|мишк|термос|щ[её]тк|компрессор|шинк/i;
+function readText(t){const lines=t.split('\n').map(x=>x.trim()).filter(Boolean);
+ let vin='';for(const w of t.split(/[^A-Za-zА-Яа-я0-9]+/)){const v=lat(w).replace(/[OQ]/g,'0').replace(/I/g,'1');if(/^(?=.*\d{4})[A-Z0-9]{17}$/.test(v)){vin=v;break}}
+ if(vin){const c=S.cars.find(c=>c.vin==vin),brand=t.match(/(GEELY|JETOUR|GAC|EVOLUTE|OMODA|JAECOO|TENET|HONGQI|CHANGAN|VOYAH|SOLLERS|LIXIANG|I-SKY|I-SPACE)( [A-Za-z0-9-]{1,8})?/i);
+  const d=t.match(/выдача\D{0,5}(\d\d?)\.(\d\d)(?:\.(\d{4}))?(?:\s*в\s*(\d\d?)[.:](\d\d))?/i);
+  const items=lines.filter(l=>DOP.test(l)&&!/выдача|прошу|коллеги|@|тел\./i.test(l)).map(l=>l.replace(/^[\d\s.)|•*-]+/,'').replace(/[|]+$/,'').trim());
+  P.push({letter:true,vin,model:c?c.model:brand?brand[0]:'Авто',date:d?`${d[3]||today().slice(0,4)}-${d[2]}-${d[1].padStart(2,'0')}`:'',time:d&&d[4]?d[4]+':'+d[5]:'',title:`${c?c.model:brand?brand[0]:'Новая машина'} · ${vin}`,info:'Письмо: допы, по одному в строке',text:[...new Set(items)].join('\n')});return}
+ S.cars.filter(c=>c.st!='arch').forEach(c=>{const code=short(c),i=lines.findIndex(l=>new RegExp('(^|\\D)'+code+'(\\D|$)').test(l));if(i<0||P.some(p=>p.vin==c.vin))return;
+  const near=[lines[i]];for(const l of lines.slice(i+1,i+3)){if(/\d{5,6}/.test(l))break;near.push(l)}const x=near.join(' ');
+  const place=/готов/i.test(x)?'':/в доп|допк/i.test(x)?'Допка':/антикор/i.test(x)?'Антикор':/мойк/i.test(x)?'Мойка':/полиров/i.test(x)?'Полировка':/шоу|\bшр\b/i.test(x)?'Шоурум':'';
+  P.push({vin:c.vin,place,title:`${c.model} · ${code}`,info:place?'Переместить: '+place:'Заметка из чата',text:x})})}
+function applyScan(){P.forEach((p,i)=>{if(!$('ck'+i).checked)return;const text=$('tx'+i).value.trim();const c=S.cars.find(c=>c.vin==p.vin)||newCar(p.model,p.vin);revive(c);
+  if(p.letter){text.split('\n').map(x=>x.trim()).filter(Boolean).forEach(n=>{const k=n.toLowerCase();if(!c.steps.some(s=>k.startsWith(s.n.toLowerCase())))c.steps.push({n,d:false})});
+   if(p.date&&p.date!=c.date){if(c.date)c.old=c.date;c.date=p.date}if(p.time)c.time=p.time}
+  else{c.note=text;if(p.place)c.place=p.place;if(/готов/i.test(text))c.steps.forEach(s=>{if(text.toLowerCase().includes(s.n.toLowerCase())){s.d=true;s.at=today()}})}});
+ save();go('list')}
 function restore(){try{const d=JSON.parse($('t').value);if(!Array.isArray(d.cars))throw 0;if(confirm('Заменить все данные этой копией?')){S=d;save();go('list')}}catch(e){alert('Это не похоже на копию данных')}}
 tidy();render();sync();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view=='list'){tidy();render();if(Date.now()-last>3e5)sync()}});
 if(navigator.serviceWorker)navigator.serviceWorker.register('sw.js').catch(()=>{});
