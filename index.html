@@ -42,14 +42,15 @@ let view='list',cur,q='';
 const go=(v,id)=>{view=v;if(id)cur=S.cars.find(c=>c.id==id);render();scrollTo(0,0)};
 const btn=(t,a,cl='')=>`<button class="${cl}" onclick="${a}">${t}</button>`;
 const head=t=>`<div class="row">${['wait','arch','backup'].includes(view)?btn('‹ Назад',"go('more')"):''}<h1>${t}</h1></div>`;
+const green=c=>c.zone||c.myZone;
 function item(c){const left=c.steps.filter(s=>!s.d).map(s=>s.n),p=c.steps.find(s=>s.n=='ПСО-2'&&s.d);
- return `<div class="card${c.st=='arch'?' done':''}" style="display:flex;gap:10px" onclick="go('car',${c.id})"><img data-id="${c.id}" hidden alt="" style="width:72px;height:72px;flex:none;object-fit:cover;border-radius:10px"><div style="flex:1;min-width:0"><div class="row"><b>${esc(c.model)} · ${esc(short(c))}</b><b>${day(c.date)} ${esc(c.time)}${c.old?` (${day(c.old)})`:''}</b></div>
- ${c.st=='arch'?'<b>✓ Выдана</b>':c.zone?'<b>В зоне выдачи</b>':''}<div class="mute">${c.seller?'Продавец: '+esc(c.seller):''}</div><div class="mute">${esc(c.place||'Место не указано')}${c.again?' · повторная продажа':''}</div><div class="mute">${left.length?'Осталось: '+esc(left.join(', ')):'Всё готово'}</div>${c.note?`<div class="mute">${esc(c.note)}</div>`:''}
+ return `<div class="card${green(c)?' done':''}" style="display:flex;gap:10px" onclick="go('car',${c.id})"><img data-id="${c.id}" hidden alt="" style="width:72px;height:72px;flex:none;object-fit:cover;border-radius:10px"><div style="flex:1;min-width:0"><div class="row"><b>${esc(c.model)} · ${esc(short(c))}</b><b>${day(c.date)} ${esc(c.time)}${c.old?` (${day(c.old)})`:''}</b></div>
+ ${green(c)?'<b>✓ В зоне выдачи</b>':''}<div class="mute">${c.seller?'Продавец: '+esc(c.seller):''}</div><div class="mute">${esc(c.place||'Место не указано')}${c.again?' · повторная продажа':''}</div><div class="mute">${left.length?'Осталось: '+esc(left.join(', ')):'Всё готово'}</div>${c.note?`<div class="mute">${esc(c.note)}</div>`:''}
  ${p&&c.date&&gap(p.at,c.date)>10?'<div class="warn">ПСО-2 истечёт до выдачи</div>':''}</div></div>`}
 const thumbs=()=>document.querySelectorAll('img[data-id]').forEach(i=>photo('readonly',s=>s.get(+i.dataset.id)).then(u=>{if(u){i.src=u;i.hidden=false}}).catch(()=>{}));
 const byDate=(a,b)=>((a.date||'9')+a.time.padStart(5,'0')).localeCompare((b.date||'9')+b.time.padStart(5,'0'));
 const sorted=st=>S.cars.filter(c=>c.st==st).sort(byDate);
-function list(){const a=S.cars.filter(c=>c.st=='active'||c.st=='arch'&&c.gone==today()).sort(byDate).filter(c=>(q?short(c).includes(q):locOf(c.model)==S.loc||!locOf(c.model)));
+function list(){const a=sorted('active').filter(c=>(q?short(c).includes(q):locOf(c.model)==S.loc||!locOf(c.model)));
  $('list').innerHTML=a.map(item).join('')||'<div class="card mute">Машин нет. Нажмите «Обновить» или вкладку «Добавить».</div>';thumbs()}
 function render(){const m=$('m'),c=cur;
  if(view=='list'){m.innerHTML=`<div class="row"><h1>Выдачи</h1>${btn('↻ Обновить','link()?sync():connect()')}</div><div id="st" class="mute">${status}</div>
@@ -63,7 +64,7 @@ function render(){const m=$('m'),c=cur;
  <div class="mute">Продавец: ${esc(c.seller)||'не указан'}</div>
  <label>Где машина<select onchange="cur.place=this.value;save()"><option value="">не указано</option>${[...new Set([...PLACES,c.place].filter(Boolean))].map(p=>`<option ${p==c.place?'selected':''}>${esc(p)}</option>`).join('')}</select></label>
  <div class="card">${c.steps.map((s,i)=>`<div class="row" style="margin:4px 0">${btn(`<span style="color:var(--${s.d?'ok':'warn'})">${s.d?'✓ готово':'○ осталось'}</span> · ${esc(s.n)}`,`tog(${i})`,'g')}</div>`).join('')}</div>
- ${c.note?`<div class="card">${esc(c.note)}</div>`:''}${btn('Скопировать подпись к фото','caption()','p')}<div class="row">${c.st=='arch'?btn('Отменить «Выдана»',`back(${c.id});go('car',${c.id})`,'g'):btn('Выдана','issue()','g')+btn('Отказ клиента','refuse()','g')}</div>`;
+ ${c.note?`<div class="card">${esc(c.note)}</div>`:''}${btn('Скопировать подпись к фото','caption()','p')}${c.zone?'<div class="card done">✓ В зоне выдачи (по таблице)</div>':btn(c.myZone?'Убрать из зоны выдачи':'В зоне выдачи','zone()')}<div class="row">${btn('Выдана','issue()','g')}${btn('Отказ клиента','refuse()','g')}</div>`;
  if(view=='car'||view=='edit')showPhoto(c.id);
  if(view=='edit')m.innerHTML=`<h1>Изменить</h1><img id="ph" hidden alt="Фото машины" style="width:100%;border-radius:16px"><label class="card">Добавить или заменить фото<input type="file" accept="image/*" onchange="addPhoto(this.files[0])"></label>`+[['model','Марка и модель'],['vin','VIN'],['date','Дата выдачи','date'],['time','Время','time'],['seller','Продавец'],['note','Заметка']].map(f=>`<label>${f[1]}<input id="${f[0]}" type="${f[2]||'text'}" value="${esc(c[f[0]])}"></label>`).join('')
  +`<label>Этапы и допы, по одному в строке<textarea id="steps" rows="9">${esc(c.steps.map(s=>s.n).join('\n'))}</textarea></label>${btn('Сохранить','apply()','p')}${btn('Отмена',"go('car')")}`;
@@ -77,14 +78,15 @@ const line=c=>`${c.model} ${short(c)} - ${[c.place,c.steps.some(s=>!s.d)?'ост
 const copy=t=>navigator.clipboard.writeText(t).then(()=>alert('Скопировано'),()=>prompt('Скопируйте вручную',t));
 function tog(i){const s=cur.steps[i];s.d=!s.d;s.at=today();save();render()}
 function caption(){const t=prompt('Подпись к фото',short(cur)+' '+cur.place.toLowerCase());if(t)copy(t)}
+function zone(){cur.myZone=!cur.myZone;if(cur.myZone)cur.place='Зона выдачи';else if(cur.place=='Зона выдачи')cur.place='';save();render()}
 function issue(){if(confirm('Машина выдана?')){cur.tab=cur.date||cur.tab;cur.st='arch';cur.gone=today();save();go('list')}}
-function refuse(){if(confirm('Клиент отказался?')){cur.tab=cur.date||cur.tab;cur.st='wait';cur.date=cur.time=cur.old='';save();go('wait')}}
+function refuse(){if(confirm('Клиент отказался?')){cur.tab=cur.date||cur.tab;cur.st='wait';cur.zone=cur.myZone=false;cur.date=cur.time=cur.old='';save();go('wait')}}
 function park(id,p){if(!p)return;const c=S.cars.find(c=>c.id==id);c.place=p;c.st='base';save();render()}
 function back(id){S.cars.find(c=>c.id==id).st='active';save();render()}
 function del(id){if(confirm('Удалить все данные о машине навсегда?')){S.cars=S.cars.filter(c=>c.id!=id);dropPhoto(id);save();render()}}
 function apply(){const v=k=>$(k).value.trim();if(!v('vin'))return alert('Укажите VIN');if(v('date')!=cur.date&&cur.date)cur.old=cur.date;
  ['model','vin','date','time','seller','note'].forEach(k=>cur[k]=v(k));cur.steps=v('steps').split('\n').map(x=>x.trim()).filter(Boolean).map(n=>cur.steps.find(s=>s.n==n)||{n,d:false});save();go('car')}
-function revive(c){if(c.st=='active')return;c.again=true;c.st='active';if(confirm(short(c)+': снова сделать мойку и полировку?'))c.steps.forEach(s=>{if(/Мойка|Полировка/.test(s.n))s.d=false})}
+function revive(c){if(c.st=='active')return;c.again=true;c.st='active';c.zone=c.myZone=false;if(confirm(short(c)+': снова сделать мойку и полировку?'))c.steps.forEach(s=>{if(/Мойка|Полировка/.test(s.n))s.d=false})}
 function paste(){const text=$('t').value;let n=0;
  text.split('\n').forEach(l=>{const v=lat(l).match(/\b(?=[A-Z]*\d)[A-Z0-9]{17}\b/);if(!v)return;const d=l.match(/(\d\d)\.(\d\d)\.(\d\d(?:\d\d)?)/),t=l.match(/\b\d{1,2}:\d\d\b/);
   let c=S.cars.find(c=>c.vin==v[0]);const model=l.split('\t')[0].trim();
