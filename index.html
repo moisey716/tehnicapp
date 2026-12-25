@@ -138,9 +138,8 @@ const due=()=>tasks().filter(t=>!t.done&&t.at&&t.at.slice(0,10)<=today());
 function addTask(){const text=$('tt').value.trim();if(!text)return alert('Напишите задачу');tasks().push({id:Date.now(),text,at:$('td').value});save();render()}
 function doneTask(id){const t=tasks().find(t=>t.id==id);t.done=!t.done;save();render()}
 function delTask(id){if(confirm('Удалить задачу?')){S.tasks=tasks().filter(t=>t.id!=id);save();render()}}
-function remind(id){const t=tasks().find(t=>t.id==id),d=t.at.replace(/[-:]/g,'')+'00',x=t.text.replace(/[\\,;]/g,'\\$&').replace(/\n/g,'\\n');
- const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//peregon//RU','BEGIN:VEVENT','UID:'+t.id+'@peregon','DTSTAMP:'+new Date().toISOString().replace(/[-:]|\.\d+/g,''),'DTSTART:'+d,'SUMMARY:'+x,'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+x,'TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download='napominanie.ics';document.body.append(a);a.click();a.remove()}
+function remind(id){const t=tasks().find(t=>t.id==id),d=t.at.slice(0,10).split('-').reverse().join('.')+' '+t.at.slice(11);
+ location.href='shortcuts://run-shortcut?name='+encodeURIComponent('Перегон')+'&input=text&text='+encodeURIComponent(t.text.replace(/\n/g,' ')+'\n'+d)}
 const taskCard=t=>{const late=!t.done&&t.at&&new Date(t.at)<new Date();return `<div class="card"><div style="${t.done?'text-decoration:line-through;opacity:.6':''}">${esc(t.text)}</div>${t.at?`<div class="${late?'warn':'mute'}">🕒 ${day(t.at.slice(0,10))} в ${t.at.slice(11)}</div>`:''}
  <div class="row" style="margin-top:8px">${btn(t.done?'Вернуть':'✅ Готово',`doneTask(${t.id})`,'g')}${t.at&&!t.done?btn('🔔 На iPhone',`remind(${t.id})`,'g'):''}${btn('🗑',`delTask(${t.id})`)}</div></div>`};
 function restore(){try{const d=JSON.parse($('t').value);if(!Array.isArray(d.cars))throw 0;if(confirm('Заменить все данные этой копией?')){S=d;save();go('list')}}catch(e){alert('Это не похоже на копию данных')}}
