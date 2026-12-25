@@ -53,7 +53,7 @@ const setCharge=(c,v)=>{c.charge=v===''?'':String(Math.min(100,Math.max(0,parseI
 const bat=c=>c.charge?`🔋 ${esc(c.charge)}% (${day(c.chargeAt)})`:'';
 function item(c){const left=todo(c),p=c.steps.find(s=>s.n=='ПСО-2'&&s.d);
  return `<div class="card${green(c)?' done':''}" style="display:flex;gap:10px" onclick="go('car',${c.id})"><img data-id="${c.id}" hidden alt="" style="width:72px;height:72px;flex:none;object-fit:cover;border-radius:10px"><div style="flex:1;min-width:0"><div class="row"><b>${esc(c.model)} · ${esc(short(c))}</b><b>${day(c.date)} ${esc(c.time)}${c.old?` (${day(c.old)})`:''}</b></div>
- ${green(c)?'<b>✓ В зоне выдачи</b>':''}<div class="mute">${c.seller?'Продавец: '+esc(c.seller):''}</div><div class="mute">${bat(c)}</div><div class="mute">${esc(c.place||'Место не указано')}${c.again?' · повторная продажа':''}</div><div class="mute">${left.length?'Осталось: '+esc(left.join(', ')):'Всё готово'}</div>${c.note?`<div class="mute">${esc(c.note)}</div>`:''}
+ ${green(c)?'<b>✓ В зоне выдачи</b>':''}<div class="mute">${c.seller?'Продавец: '+esc(c.seller):''}</div><div class="mute">${bat(c)}</div><div class="mute">${esc(c.place||'Место не указано')}${c.again?' · повторная продажа':''}</div><div class="mute">${left.length?'Осталось: '+esc(left.join(', ')):'Всё готово'}</div>${c.note?`<div class="mute">${esc(c.note)}</div>`:''}${c.memo?`<div class="mute">📝 ${esc(c.memo)}</div>`:''}
  ${p&&c.date&&gap(p.at,c.date)>10?'<div class="warn">ПСО-2 истечёт до выдачи</div>':''}</div></div>`}
 const thumbs=()=>document.querySelectorAll('img[data-id]').forEach(i=>photo('readonly',s=>s.get(+i.dataset.id)).then(u=>{if(u){i.src=u;i.hidden=false}}).catch(()=>{}));
 const byDate=(a,b)=>((a.date||'9')+a.time.padStart(5,'0')).localeCompare((b.date||'9')+b.time.padStart(5,'0'));
@@ -61,21 +61,23 @@ const sorted=st=>S.cars.filter(c=>c.st==st).sort(byDate);
 function list(){const a=sorted('active').filter(c=>(q?short(c).includes(q):locOf(c.model)==S.loc||!locOf(c.model)));
  $('list').innerHTML=a.map(item).join('')||'<div class="card mute">Машин нет. Нажмите «Обновить» или вкладку «Добавить».</div>';thumbs()}
 function render(){const m=$('m'),c=cur;
- if(view=='list'){m.innerHTML=`<div class="row"><h1>Выдачи</h1>${btn('↻ Обновить','link()?sync():connect()')}</div><div id="st" class="mute">${status}</div>
+ if(view=='list'){m.innerHTML=`<div class="row"><h1>Выдачи</h1>${btn('↻ Обновить','link()?sync():connect()')}</div><div id="st" class="mute">${status}</div>${due().length?btn('🔔 Задачи на сегодня и просроченные: '+due().length,"go('tasks')"):''}
  <div class="row">${[1,2,3,4].map(i=>btn('Лок. '+i,`S.loc=${i};save();render()`,'g '+(S.loc==i?'on':''))).join('')}</div>
  <input inputmode="numeric" placeholder="Поиск по цифрам VIN" value="${esc(q)}" oninput="q=this.value.trim();list()"><div id="list" style="display:contents"></div>`;list()}
  if(view=='more'){const it=(i,t,act,v='')=>`<button class="item" onclick="${act}"><i>${i}</i><span>${t}</span><em>${v} ›</em></button>`;
  m.innerHTML=`<h1>Ещё</h1><div class="sec">Машины</div><div class="group">${it('⏳','Лист ожидания',"go('wait')",sorted('wait').length)}${it('📦','Архив',"go('arch')",sorted('arch').length)}</div>
  <div class="sec">Таблица</div><div class="group">${it('🔄','Обновить из таблицы',"link()?sync():connect()")}<label class="item"><i>📊</i><span>Загрузить файл .xlsx</span><em>›</em><input hidden type="file" accept=".xlsx" onchange="loadFile(this.files[0])"></label>${it('⚙️','Настроить связь','connect()')}</div><div id="st" class="mute">${status}</div>
  <div class="sec">Данные</div><div class="group">${it('💾','Резервная копия',"go('backup')")}</div>`}
- $('nav').innerHTML=[['list','Выдачи','☰'],['paste','Добавить','＋'],['shift','Смена','⇄'],['more','Ещё','⋯']].map(t=>btn(`<span style="font-size:20px">${t[2]}</span><br>${t[1]}`,`go('${t[0]}')`,view==t[0]||(t[0]=='more'&&['wait','arch','backup'].includes(view))?'on':'')).join('');
+ $('nav').innerHTML=[['list','Выдачи','☰'],['paste','Добавить','＋'],['shift','Смена','⇄'],['tasks','Заметки'+(due().length?' · '+due().length:''),'✎'],['more','Ещё','⋯']].map(t=>btn(`<span style="font-size:20px">${t[2]}</span><br>${t[1]}`,`go('${t[0]}')`,view==t[0]||(t[0]=='more'&&['wait','arch','backup'].includes(view))?'on':'')).join('');
+ if(view=='tasks')m.innerHTML=`<h1>Заметки</h1><textarea id="tt" rows="3" placeholder="Что нужно сделать?"></textarea><label>Когда напомнить (не обязательно)<input id="td" type="datetime-local"></label>${btn('Добавить','addTask()','p')}`
+ +[...tasks()].sort((a,b)=>!!a.done-!!b.done||(a.at||'9').localeCompare(b.at||'9')).map(taskCard).join('');
  if(view=='car')m.innerHTML=`<div class="row">${btn('‹ Назад',"go('list')")}<h1>${esc(short(c))}</h1></div>`+`<div class="row"><b>${esc(c.model)}</b>${btn('Изменить',"go('edit')")}</div><div class="mute">${esc(c.vin)} · выдача ${day(c.date)||'не назначена'} ${esc(c.time)}</div>
  <img id="ph" hidden alt="Фото машины" style="width:100%;border-radius:16px">
  <div class="mute">Продавец: ${esc(c.seller)||'не указан'}</div>
  ${ev(c)||c.charge?`<label>Зарядка, % ${c.charge?'(от '+day(c.chargeAt)+')':''}<input type="number" inputmode="numeric" min="0" max="100" value="${esc(c.charge)}" onchange="setCharge(cur,this.value);save()"></label>`:''}
  <label>Где машина<select onchange="cur.place=this.value;save()"><option value="">не указано</option>${[...new Set([...PLACES,c.place].filter(Boolean))].map(p=>`<option ${p==c.place?'selected':''}>${esc(p)}</option>`).join('')}</select></label>
  <div class="sec">Этапы и допы</div><div class="group">${c.steps.map((x,i)=>`<button class="item" onclick="tog(${i})"><i>${x.d?'✅':'⬜️'}</i><span>${esc(x.n)}</span><em style="color:var(--${x.d?'ok':'warn'})">${x.d?'готово':'осталось'}</em></button>`).join('')}</div>
- ${c.note?`<div class="card">${esc(c.note)}</div>`:''}${btn('Скопировать подпись к фото','caption()','p')}${c.zone?'<div class="card done">✓ В зоне выдачи (по таблице)</div>':btn(c.myZone?'Убрать из зоны выдачи':'В зоне выдачи','zone()')}<div class="row">${btn('Выдана','issue()','g')}${btn('Отказ клиента','refuse()','g')}</div>`;
+ ${c.note?`<div class="card">${esc(c.note)}</div>`:''}<label>Мои пометки<textarea rows="3" placeholder="Например: брызги лежат в машине" oninput="cur.memo=this.value;save()">${esc(c.memo)}</textarea></label>${btn('Скопировать подпись к фото','caption()','p')}${c.zone?'<div class="card done">✓ В зоне выдачи (по таблице)</div>':btn(c.myZone?'Убрать из зоны выдачи':'В зоне выдачи','zone()')}<div class="row">${btn('Выдана','issue()','g')}${btn('Отказ клиента','refuse()','g')}</div>`;
  if(view=='car'||view=='edit')showPhoto(c.id);
  if(view=='edit')m.innerHTML=`<h1>Изменить</h1><img id="ph" hidden alt="Фото машины" style="width:100%;border-radius:16px"><label class="card">Добавить или заменить фото<input type="file" accept="image/*" onchange="addPhoto(this.files[0])"></label>`+[['model','Марка и модель'],['vin','VIN'],['date','Дата выдачи','date'],['time','Время','time'],['seller','Продавец'],['charge','Зарядка, %','number'],['note','Заметка']].map(f=>`<label>${f[1]}<input id="${f[0]}" type="${f[2]||'text'}" value="${esc(c[f[0]])}"></label>`).join('')
  +`<label>Этапы и допы, по одному в строке<textarea id="steps" rows="9">${esc(c.steps.map(s=>s.n).join('\n'))}</textarea></label>${btn('Сохранить','apply()','p')}${btn('Отмена',"go('car')")}`;
@@ -84,9 +86,9 @@ function render(){const m=$('m'),c=cur;
  if(view=='wait'||view=='arch')m.innerHTML=head(view=='wait'?'Ожидание':'Архив')+(view=='arch'?`<label>Удалять навсегда через, дней (0 = никогда)<input type="number" min="0" value="${S.days}" onchange="S.days=Math.max(0,+this.value);save()"></label>`:'')
  +sorted(view).map(c=>`<div class="card"><b>${esc(c.model)} · ${esc(short(c))}</b>`+(view=='wait'?`<select onchange="park(${c.id},this.value)"><option value="">Куда поставили?</option>${PLACES.map(p=>`<option>${p}</option>`).join('')}</select>`:`<div class="row">${btn('Вернуть',`back(${c.id})`,'g')}${btn('Удалить',`del(${c.id})`,'g')}</div>`)+'</div>').join('');
  if(view=='backup')m.innerHTML=head('Копия')+`<div class="mute">Скопируйте текст и сохраните в Заметках. Для восстановления вставьте его сюда. Фото в копию не входят.</div><textarea id="t" rows="10">${esc(JSON.stringify(S))}</textarea>${btn('Скопировать',"copy($('t').value)",'p')}${btn('Восстановить','restore()')}`}
-const line=c=>{const left=todo(c).join(', ');return [`🚗 ${c.model.replace(/^(GAC|JETOUR|EVOLUTE|CHANGAN|HONGQI|VOYAH|OMODA|GEELY|JAECOO|TENET|LIXIANG|SOLLERS)\s+/i,'')} ${short(c)}`,c.place&&'📍 '+c.place,left?'🔧 осталось: '+left:'✅ по допам готова',c.note&&'📝 заметка: '+c.note,c.charge&&`🔋 заряд ${c.charge}%`,c.date&&`🕒 выдача ${day(c.date)}${c.time?' в '+c.time:''}`].filter(Boolean).join('\n')};
+const line=c=>{const left=todo(c).join(', ');return [`🚗 ${c.model.replace(/^(GAC|JETOUR|EVOLUTE|CHANGAN|HONGQI|VOYAH|OMODA|GEELY|JAECOO|TENET|LIXIANG|SOLLERS)\s+/i,'')} ${short(c)}`,c.place&&'📍 '+c.place,left?'🔧 осталось: '+left:'✅ по допам готова',(c.note||c.memo)&&'📝 заметка: '+[c.note,c.memo].filter(Boolean).join('; ').replace(/\n/g,' '),c.charge&&`🔋 заряд ${c.charge}%`,c.date&&`🕒 выдача ${day(c.date)}${c.time?' в '+c.time:''}`].filter(Boolean).join('\n')};
 function handover(evo){const a=S.cars.filter(c=>locOf(c.model)==S.loc&&/EVOLUTE|I-SPACE|I-SKY/.test(lat(c.model))==evo&&(c.st=='active'||c.st=='base')).sort(byDate);
- const room=c=>c.place=='Шоурум',out=a.filter(c=>c.st=='active'&&!room(c)&&(c.place||c.note||c.charge||c.date==today()));
+ const room=c=>c.place=='Шоурум',out=a.filter(c=>c.st=='active'&&!room(c)&&(c.place||c.note||c.memo||c.charge||c.date==today()));
  return [['',out],['🏢 ШОУ РУМ:',a.filter(room)]].filter(g=>g[1].length).map(g=>(g[0]?g[0]+'\n\n':'')+g[1].map(line).join('\n\n')).join('\n\n')}
 const copy=t=>navigator.clipboard.writeText(t).then(()=>alert('Скопировано'),()=>prompt('Скопируйте вручную',t));
 function tog(i){const s=cur.steps[i];s.d=!s.d;s.at=today();save();render()}
@@ -107,7 +109,7 @@ function paste(){const text=$('t').value;let n=0;
   if(d){const iso=`${d[3].length==2?'20':''}${d[3]}-${d[2]}-${d[1]}`;if(c.date&&c.date!=iso)c.old=c.date;c.date=iso}if(t)c.time=t[0];if(l.includes('\t')&&!lat(l.split('\t')[1]||'').includes(v[0]))c.seller=l.split('\t')[1].trim();n++});
  if(!n){const hit=[],miss=[];text.split(/\n\s*\n/).filter(x=>x.trim()).forEach(part=>{const f=S.cars.filter(c=>part.includes(short(c)));
    if(f.length!=1)return miss.push(part.trim().split('\n')[0]);const c=f[0],pl=part.match(/📍\s*(.+)/),nt=part.match(/заметка:\s*(.+)/i),z=part.match(/заряд\S*\s*[-:]?\s*(\d{1,3})\s*%/i);revive(c);if(z)setCharge(c,z[1]);
-   if(pl){c.place=pl[1].trim();c.note=nt?nt[1].trim():c.note}else c.note=part.split('\n').filter(l=>!/^\s*(🕒\s*)?выдача/i.test(l)).join(' ').replace(new RegExp('^.*?'+short(c)+'\\s*[-–:]?\\s*'),'').replace(/,?\s*заряд\S*\s*[-:]?\s*\d{1,3}\s*%/i,'').trim();hit.push(c)});
+   if(pl){c.place=pl[1].trim();c.note=nt?nt[1].replace((c.memo||'').replace(/\n/g,' '),'').replace(/[;\s]+$/,'').trim():c.note}else c.note=part.split('\n').filter(l=>!/^\s*(🕒\s*)?выдача/i.test(l)).join(' ').replace(new RegExp('^.*?'+short(c)+'\\s*[-–:]?\\s*'),'').replace(/,?\s*заряд\S*\s*[-:]?\s*\d{1,3}\s*%/i,'').trim();hit.push(c)});
   save();if(miss.length||!hit.length)alert('Не распознано:\n'+(miss.join('\n')||'нет машин'));if(hit.length==1&&!miss.length)return go('car',hit[0].id);if(hit.length){alert('Обновлено машин: '+hit.length);go('list')}return}
  save();alert('Обработано машин: '+n);go('list')}
 const lib=()=>window.XLSX?Promise.resolve():new Promise((ok,no)=>{const x=document.createElement('script');x.src='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';x.onload=ok;x.onerror=()=>{x.remove();no()};document.head.append(x)});
@@ -131,6 +133,16 @@ async function sync(){if(!link()||busy)return;busy=true;setStatus('Обновл�
 function connect(){const u=prompt('Ссылка веб-приложения (заканчивается на /exec). Пустое поле отключит таблицу.',link().split('?')[0]);if(u===null)return;
  if(!u.trim()){localStorage.removeItem(UK);setStatus('Таблица отключена');return}
  const k=prompt('Ключ из скрипта');if(!k)return;localStorage.setItem(UK,u.trim()+'?key='+encodeURIComponent(k.trim()));sync()}
+const tasks=()=>S.tasks||(S.tasks=[]);
+const due=()=>tasks().filter(t=>!t.done&&t.at&&t.at.slice(0,10)<=today());
+function addTask(){const text=$('tt').value.trim();if(!text)return alert('Напишите задачу');tasks().push({id:Date.now(),text,at:$('td').value});save();render()}
+function doneTask(id){const t=tasks().find(t=>t.id==id);t.done=!t.done;save();render()}
+function delTask(id){if(confirm('Удалить задачу?')){S.tasks=tasks().filter(t=>t.id!=id);save();render()}}
+function remind(id){const t=tasks().find(t=>t.id==id),d=t.at.replace(/[-:]/g,'')+'00',x=t.text.replace(/[\\,;]/g,'\\$&').replace(/\n/g,'\\n');
+ const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//peregon//RU','BEGIN:VEVENT','UID:'+t.id+'@peregon','DTSTAMP:'+new Date().toISOString().replace(/[-:]|\.\d+/g,''),'DTSTART:'+d,'SUMMARY:'+x,'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+x,'TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download='napominanie.ics';document.body.append(a);a.click();a.remove()}
+const taskCard=t=>{const late=!t.done&&t.at&&new Date(t.at)<new Date();return `<div class="card"><div style="${t.done?'text-decoration:line-through;opacity:.6':''}">${esc(t.text)}</div>${t.at?`<div class="${late?'warn':'mute'}">🕒 ${day(t.at.slice(0,10))} в ${t.at.slice(11)}</div>`:''}
+ <div class="row" style="margin-top:8px">${btn(t.done?'Вернуть':'✅ Готово',`doneTask(${t.id})`,'g')}${t.at&&!t.done?btn('🔔 На iPhone',`remind(${t.id})`,'g'):''}${btn('🗑',`delTask(${t.id})`)}</div></div>`};
 function restore(){try{const d=JSON.parse($('t').value);if(!Array.isArray(d.cars))throw 0;if(confirm('Заменить все данные этой копией?')){S=d;save();go('list')}}catch(e){alert('Это не похоже на копию данных')}}
 tidy();render();sync();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view=='list'){tidy();render();if(Date.now()-last>3e5)sync()}});
 if(navigator.serviceWorker)navigator.serviceWorker.register('sw.js').catch(()=>{});
