@@ -171,7 +171,9 @@ function readChat(data,size){const msgs=[];let buf=[];const end=()=>{if(buf.leng
   if(!car){if(asked&&!/\?|не |готов/i.test(t))works(t).forEach(n=>asked.add.add(n));else asked=null;return}
   asked=null;if(t.includes('?'))return;
   let p=P.find(p=>p.vin==car.vin);if(!p){p={vin:car.vin,title:`${car.model} · ${short(car)}`,done:new Set(),add:new Set(),place:'',next:'',out:false};P.push(p)}
-  if(/готов/i.test(t)){const [before,after='']=t.split(/вези|гони/i);works(before).forEach(n=>p.done.add(n));if(after){p.next=placeOf(after);works(after).forEach(n=>{p.done.delete(n);p.add.add(n)})}if(/выдач/i.test(t))p.out=true;if(/моисеев/i.test(t)&&placeOf(before))p.place=placeOf(before)}
+  if(/не\s+(готов|сделан)|будет готов|когда готов|по готовности/i.test(t))return;
+  const done=/готов|сделан|сделал|забирай|забирать/i.test(t)||!mine&&/выдач/i.test(t)&&!/выдач\S*\s*(завтра|сегодня|в\s*\d|\d)/i.test(t);
+  if(done){const [before,...rest]=t.split(/вези\S*|гони\S*|перегон\S*|дальше|далее|затем|потом|(?:готов\S*|сделан\S*)[\s,.!-]+(?=(?:в|на)\s)/i),after=rest.join(' ');works(before).forEach(n=>p.done.add(n));if(after){p.next=placeOf(after);works(after).forEach(n=>{p.done.delete(n);p.add.add(n)})}if(/выдач/i.test(t))p.out=true;if(/моисеев/i.test(t)&&placeOf(before))p.place=placeOf(before)}
   else if(mine)p.place=placeOf(t)||p.place;
   else{asked=p;works(t).forEach(n=>p.add.add(n))}})}
 const same=(step,name)=>{const w=WORKS.find(w=>w[1]==name);return w?w[0].test(step):step==name};
