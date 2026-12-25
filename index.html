@@ -47,6 +47,7 @@ const go=(v,id)=>{view=v;if(id)cur=S.cars.find(c=>c.id==id);render();scrollTo(0,
 const btn=(t,a,cl='')=>`<button class="${cl}" onclick="${a}">${t}</button>`;
 const head=t=>`<div class="row">${['wait','arch','backup'].includes(view)?btn('‹ Назад',"go('more')"):''}<h1>${t}</h1></div>`;
 const green=c=>c.zone||c.myZone;
+const till=at=>{const d=new Date(at);d.setDate(d.getDate()+10);return day(d.toISOString().slice(0,10))};
 const isRoom=c=>/ШОУ\s*-?\s*РУМ/i.test(c.seller||'');
 const todo=c=>c.steps.filter(x=>!x.d&&!/^(мойка|полировка)$/i.test(x.n)).map(x=>x.n);
 const ev=c=>/EVOLUTE|I-SPACE|I-SKY|UMO|\bS9\b/.test(lat(c.model));
@@ -55,6 +56,7 @@ const bat=c=>c.charge?`🔋 ${esc(c.charge)}% (${day(c.chargeAt)})`:'';
 function item(c){const left=todo(c),p=c.steps.find(s=>s.n=='ПСО-2'&&s.d);
  return `<div class="card${green(c)?' done':''}" style="display:flex;gap:10px" onclick="go('car',${c.id})"><img data-id="${c.id}" hidden alt="" style="width:72px;height:72px;flex:none;object-fit:cover;border-radius:10px"><div style="flex:1;min-width:0"><div class="row"><b>${esc(c.model)} · ${esc(short(c))}</b><b>${day(c.date)} ${esc(c.time)}${c.old?` (${day(c.old)})`:''}</b></div>
  ${green(c)?'<b>✓ В зоне выдачи</b>':''}<div class="mute">${c.seller?'Продавец: '+esc(c.seller):''}</div><div class="mute">${bat(c)}</div><div class="mute">${esc(c.place||'Место не указано')}${c.again?' · повторная продажа':''}</div><div class="mute">${left.length?'Осталось: '+esc(left.join(', ')):'Всё готово'}</div>${c.note?`<div class="mute">${esc(c.note)}</div>`:''}${c.memo?`<div class="mute">📝 ${esc(c.memo)}</div>`:''}
+ ${c.next?`<div class="mute">➡️ Дальше: ${esc(c.next)}</div>`:''}${c.out&&unchecked(c).length?`<div class="warn">⚠️ Выдача, не отмечено: ${esc(unchecked(c).join(', '))}</div>`:''}
  ${p&&c.date&&gap(p.at,c.date)>10?'<div class="warn">ПСО-2 истечёт до выдачи</div>':''}</div></div>`}
 const thumbs=()=>document.querySelectorAll('img[data-id]').forEach(i=>photo('readonly',s=>s.get(+i.dataset.id)).then(u=>{if(u){i.src=u;i.hidden=false}}).catch(()=>{}));
 const byDate=(a,b)=>((a.date||'9')+a.time.padStart(5,'0')).localeCompare((b.date||'9')+b.time.padStart(5,'0'));
@@ -77,13 +79,13 @@ function render(){const m=$('m'),c=cur;
  <div class="mute">Продавец: ${esc(c.seller)||'не указан'}</div>
  ${ev(c)||c.charge?`<label>Зарядка, % ${c.charge?'(от '+day(c.chargeAt)+')':''}<input type="number" inputmode="numeric" min="0" max="100" value="${esc(c.charge)}" onchange="setCharge(cur,this.value);save()"></label>`:''}
  <label>Где машина<select onchange="cur.place=this.value;save()"><option value="">не указано</option>${[...new Set([...PLACES,c.place].filter(Boolean))].map(p=>`<option ${p==c.place?'selected':''}>${esc(p)}</option>`).join('')}</select></label>
- <div class="sec">Этапы и допы</div><div class="group">${c.steps.map((x,i)=>`<button class="item" onclick="tog(${i})"><i>${x.d?'✅':'⬜️'}</i><span>${esc(x.n)}</span><em style="color:var(--${x.d?'ok':'warn'})">${x.d?'готово':'осталось'}</em></button>`).join('')}</div>
+ ${[['Этапы и допы',false],['Мойка и полировка',true]].map(([name,wash])=>`<div class="sec">${name}</div><div class="group">${c.steps.map((x,i)=>/^(мойка|полировка)$/i.test(x.n)!=wash?'':`<button class="item" onclick="tog(${i})"><i>${x.d?'✅':'⬜️'}</i><span>${esc(x.n)}</span><em style="color:var(--${x.d?'ok':'warn'})">${x.d?'готово'+(x.n=='ПСО-2'&&x.at?' до '+till(x.at):''):'осталось'}</em></button>`).join('')}</div>`).join('')}
  ${c.note?`<div class="card">${esc(c.note)}</div>`:''}<label>Мои пометки<textarea rows="3" placeholder="Например: брызги лежат в машине" oninput="cur.memo=this.value;save()">${esc(c.memo)}</textarea></label><button id="cap" class="p" onclick="caption()">Скопировать подпись к фото</button>${c.zone?'<div class="card done">✓ В зоне выдачи (по таблице)</div>':btn(c.myZone?'Убрать из зоны выдачи':'В зоне выдачи','zone()')}<div class="row">${btn('Выдана','issue()','g')}${btn('Отказ клиента','refuse()','g')}</div>`;
  if(view=='car'||view=='edit')showPhoto(c.id);
  if(view=='edit')m.innerHTML=`<h1>Изменить</h1><img id="ph" hidden alt="Фото машины" style="width:100%;border-radius:16px"><div class="group"><label class="item"><i>📷</i><span>Добавить или заменить фото</span><em>›</em><input hidden type="file" accept="image/*" onchange="addPhoto(this.files[0])"></label></div>`+[['model','Марка и модель'],['vin','VIN'],['date','Дата выдачи','date'],['time','Время','time'],['seller','Продавец'],['charge','Зарядка, %','number'],['note','Заметка']].map(f=>`<label>${f[1]}<input id="${f[0]}" type="${f[2]||'text'}" value="${esc(c[f[0]])}"></label>`).join('')
  +`<label>Этапы и допы, по одному в строке<textarea id="steps" rows="9">${esc(c.steps.map(s=>s.n).join('\n'))}</textarea></label>${btn('Сохранить','apply()','p')}${btn('Отмена',"go('car')")}`;
  if(view=='paste')m.innerHTML=head('Вставить')+`<div class="mute">Строки из таблицы (с VIN) или одно сообщение из MAX. Новую машину без таблицы: марка и VIN.</div><textarea id="t" rows="9"></textarea>${btn('Добавить','paste()','p')}<div class="sec">Или фото: скриншоты чата и письма</div><div class="group"><label class="item"><i>📷</i><span>Выбрать фото</span><em>›</em><input hidden type="file" accept="image/*" multiple onchange="scan(this.files)"></label></div><div id="os" class="mute"></div>`;
- if(view=='review')m.innerHTML=head('Проверьте')+(P.map((p,i)=>`<div class="card"><label style="flex-direction:row;align-items:center"><input type="checkbox" id="ck${i}" checked style="width:22px;height:22px">${esc(p.title)}</label><div class="mute">${esc(p.info)}</div><textarea id="tx${i}" rows="${p.letter?7:3}">${esc(p.text)}</textarea></div>`).join('')||'<div class="card mute">Машины не найдены</div>')
+ if(view=='review')m.innerHTML=head('Проверьте')+(P.map((p,i)=>{const info=p.letter?p.info:summary(p);return `<div class="card"><label style="flex-direction:row;align-items:center;font-size:16px;color:var(--ink)"><input type="checkbox" id="ck${i}" ${info?'checked':''} style="width:22px;height:22px">${esc(p.title)}</label><div class="mute">${esc(info||'Изменений нет')}</div>${p.letter?`<textarea id="tx${i}" rows="7">${esc(p.text)}</textarea>`:''}</div>`}).join('')||'<div class="card mute">Машины не найдены</div>')
  +`<details class="card"><summary>Распознанный текст</summary><div class="mute" style="white-space:pre-wrap">${esc(raw)}</div></details>`+(P.length?btn('Применить','applyScan()','p'):'');
  if(view=='shift'){m.innerHTML=head('Смена')+[['Общий чат',false],['Чат EVOLUTE',true]].map((g,i)=>`<b>${g[0]}</b><textarea id="t${i}" rows="12">${esc(handover(g[1]))}</textarea>${btn('Скопировать: '+g[0],`copy($('t${i}').value)`,'p')}`).join('')}
  if(view=='wait'||view=='arch')m.innerHTML=head(view=='wait'?'Ожидание':'Архив')+(view=='arch'?`<label>Удалять навсегда через, дней (0 = никогда)<input type="number" min="0" value="${S.days}" onchange="S.days=Math.max(0,+this.value);save()"></label>`:'')
@@ -104,7 +106,7 @@ function back(id){S.cars.find(c=>c.id==id).st='active';save();render()}
 function del(id){if(confirm('Удалить все данные о машине навсегда?')){S.cars=S.cars.filter(c=>c.id!=id);dropPhoto(id);save();render()}}
 function apply(){const v=k=>$(k).value.trim();if(!v('vin'))return alert('Укажите VIN');if(v('date')!=cur.date&&cur.date)cur.old=cur.date;
  if(v('charge')!=(cur.charge||''))setCharge(cur,v('charge'));['model','vin','date','time','seller','note'].forEach(k=>cur[k]=v(k));cur.steps=v('steps').split('\n').map(x=>x.trim()).filter(Boolean).map(n=>cur.steps.find(s=>s.n==n)||{n,d:false});save();go('car')}
-function revive(c){if(c.st=='active')return;c.again=true;c.st='active';c.zone=c.myZone=false;if(confirm(short(c)+': снова сделать мойку и полировку?'))c.steps.forEach(s=>{if(/Мойка|Полировка/.test(s.n))s.d=false})}
+function revive(c){if(c.st=='active')return;c.again=true;c.st='active';c.out=false;c.next='';c.zone=c.myZone=false;if(confirm(short(c)+': снова сделать мойку и полировку?'))c.steps.forEach(s=>{if(/Мойка|Полировка/.test(s.n))s.d=false})}
 function paste(){const text=$('t').value;let n=0;
  text.split('\n').forEach(l=>{const v=lat(l).match(/\b(?=[A-Z]*\d)[A-Z0-9]{17}\b/);if(!v)return;const d=l.match(/(\d\d)\.(\d\d)\.(\d\d(?:\d\d)?)/),t=l.match(/\b\d{1,2}:\d\d\b/);
   let c=S.cars.find(c=>c.vin==v[0]);const model=l.split('\t')[0].trim();
@@ -149,7 +151,7 @@ let P=[],raw='';
 const ocrLib=()=>window.Tesseract?Promise.resolve():new Promise((ok,no)=>{const x=document.createElement('script');x.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';x.onload=ok;x.onerror=()=>{x.remove();no()};document.head.append(x)});
 async function scan(files){if(!files.length)return;const say=t=>{const e=$('os');if(e)e.textContent=t};P=[];raw='';
  try{say('Загружаю распознавание, в первый раз это дольше…');await ocrLib();const w=await Tesseract.createWorker(['rus','eng']);
-  for(let i=0;i<files.length;i++){say(`Читаю фото ${i+1} из ${files.length}…`);const t=(await w.recognize(files[i])).data.text;raw+=t+'\n';readText(t)}
+  for(let i=0;i<files.length;i++){say(`Читаю фото ${i+1} из ${files.length}…`);const d=(await w.recognize(files[i])).data,t=d.text,size=await createImageBitmap(files[i]);raw+=t+'\n';readText(t)||readChat(d,size)}
   await w.terminate();go('review')}catch(e){say('Не удалось распознать. Проверьте интернет и попробуйте ещё раз.')}}
 const DOP=/антикор|сетк|ковр|коврик|брызг|шиномонтаж|резин|автошин|тониров|защит|сигнал|оклейк|брониров|керамик|полиров|набор|мишк|термос|щ[её]тк|компрессор|шинк/i;
 function readText(t){const lines=t.split('\n').map(x=>x.trim()).filter(Boolean);
@@ -158,15 +160,32 @@ function readText(t){const lines=t.split('\n').map(x=>x.trim()).filter(Boolean);
   const d=t.match(/выдача\D{0,5}(\d\d?)\.(\d\d)(?:\.(\d{4}))?(?:\s*в\s*(\d\d?)[.:](\d\d))?/i);
   const items=lines.filter(l=>DOP.test(l)&&!/выдача|прошу|коллеги|@|тел\./i.test(l)).map(l=>l.replace(/^[\d\s.)|•*-]+/,'').replace(/[|]+$/,'').trim());
   P.push({letter:true,vin,model:c?c.model:brand?brand[0]:'Авто',date:d?`${d[3]||today().slice(0,4)}-${d[2]}-${d[1].padStart(2,'0')}`:'',time:d&&d[4]?d[4]+':'+d[5]:'',title:`${c?c.model:brand?brand[0]:'Новая машина'} · ${vin}`,info:'Письмо: допы, по одному в строке',text:[...new Set(items)].join('\n')});return}
- S.cars.filter(c=>c.st!='arch').forEach(c=>{const code=short(c),i=lines.findIndex(l=>new RegExp('(^|\\D)'+code+'(\\D|$)').test(l));if(i<0||P.some(p=>p.vin==c.vin))return;
-  const near=[lines[i]];for(const l of lines.slice(i+1,i+3)){if(/\d{5,6}/.test(l))break;near.push(l)}const x=near.join(' ');
-  const place=/готов/i.test(x)?'':/в доп|допк/i.test(x)?'Допка':/антикор/i.test(x)?'Антикор':/мойк/i.test(x)?'Мойка':/полиров/i.test(x)?'Полировка':/шоу|\bшр\b/i.test(x)?'Шоурум':'';
-  P.push({vin:c.vin,place,title:`${c.model} · ${code}`,info:place?'Переместить: '+place:'Заметка из чата',text:x})})}
-function applyScan(){P.forEach((p,i)=>{if(!$('ck'+i).checked)return;const text=$('tx'+i).value.trim();const c=S.cars.find(c=>c.vin==p.vin)||newCar(p.model,p.vin);revive(c);
-  if(p.letter){text.split('\n').map(x=>x.trim()).filter(Boolean).forEach(n=>{const k=n.toLowerCase();if(!c.steps.some(s=>k.startsWith(s.n.toLowerCase())))c.steps.push({n,d:false})});
-   if(p.date&&p.date!=c.date){if(c.date)c.old=c.date;c.date=p.date}if(p.time)c.time=p.time}
-  else{c.note=text;if(p.place)c.place=p.place;if(/готов/i.test(text))c.steps.forEach(s=>{if(text.toLowerCase().includes(s.n.toLowerCase())){s.d=true;s.at=today()}})}});
- save();go('list')}
+ return false}
+const WORKS=[[/псо.?1/i,'ПСО-1'],[/псо.?2/i,'ПСО-2'],[/сетк/i,'Сетка в бампер'],[/шинк|шиномонт|шины|резин/i,'Шиномонтаж'],[/антикор/i,'Антикор'],[/защит/i,'Защита картера'],[/брызг/i,'Брызговики'],[/ковр/i,'Коврики'],[/сигнал|сигналк/i,'Сигнализация'],[/тонир/i,'Тонировка'],[/оклей|брониров/i,'Оклейка'],[/керамик/i,'Керамика'],[/дефлектор/i,'Дефлекторы']];
+const works=t=>WORKS.filter(w=>w[0].test(t)).map(w=>w[1]);
+const placeOf=t=>/стекляш|дэн|оклей/i.test(t)?'Стекляшка':/антикор/i.test(t)?'Антикор':/мойк/i.test(t)?'Мойка':/полиров/i.test(t)?'Полировка':/доп|сетк|шинк|защит|брызг/i.test(t)?'Допка':'';
+// one message ends with its time stamp
+function readChat(data,size){const msgs=[];let buf=[];const end=()=>{if(buf.length)msgs.push({text:buf.map(l=>l.text).join(' '),mine:Math.min(...buf.map(l=>l.x))>size.width*.3});buf=[]};
+ data.lines.filter(l=>l.bbox.y0>size.height*.12&&l.bbox.y1<size.height*.91).forEach(l=>{const time=/\b\d{1,2}:\d\d\b/,text=l.text.replace(time,'').trim();if(text)buf.push({text,x:l.bbox.x0});if(time.test(l.text))end()});end();
+ let asked=null;msgs.forEach(({text:t,mine})=>{const car=S.cars.find(c=>c.st!='arch'&&new RegExp('(^|\\D)'+short(c)+'(\\D|$)').test(t));
+  if(!car){if(asked&&!/\?|не |готов/i.test(t))works(t).forEach(n=>asked.add.add(n));else asked=null;return}
+  asked=null;if(t.includes('?'))return;
+  let p=P.find(p=>p.vin==car.vin);if(!p){p={vin:car.vin,title:`${car.model} · ${short(car)}`,done:new Set(),add:new Set(),place:'',next:'',out:false};P.push(p)}
+  if(/готов/i.test(t)){const [before,after='']=t.split(/вези|гони/i);works(before).forEach(n=>p.done.add(n));if(after){p.next=placeOf(after);works(after).forEach(n=>{p.done.delete(n);p.add.add(n)})}if(/выдач/i.test(t))p.out=true;if(/моисеев/i.test(t)&&placeOf(before))p.place=placeOf(before)}
+  else if(mine)p.place=placeOf(t)||p.place;
+  else{asked=p;works(t).forEach(n=>p.add.add(n))}})}
+const same=(step,name)=>{const w=WORKS.find(w=>w[1]==name);return w?w[0].test(step):step==name};
+const unchecked=c=>todo(c);
+const summary=p=>{const c=S.cars.find(c=>c.vin==p.vin),add=[...p.add].filter(n=>!c.letter&&!c.steps.some(s=>same(s.n,n)));
+ return [p.done.size&&'✅ '+[...p.done].join(', '),p.place&&'📍 '+p.place,add.length&&'➕ '+add.join(', '),p.next&&'➡️ дальше: '+p.next,p.out&&'🏁 выдача: проверить допы'].filter(Boolean).join(' · ')};
+function applyScan(){const warn=[];P.forEach((p,i)=>{if(!$('ck'+i).checked)return;const c=S.cars.find(c=>c.vin==p.vin)||newCar(p.model,p.vin);revive(c);
+  if(p.letter){c.letter=true;$('tx'+i).value.split('\n').map(x=>x.trim()).filter(Boolean).forEach(n=>{const k=n.toLowerCase();if(!c.steps.some(s=>k.startsWith(s.n.toLowerCase())))c.steps.push({n,d:false})});
+   if(p.date&&p.date!=c.date){if(c.date)c.old=c.date;c.date=p.date}if(p.time)c.time=p.time;return}
+  p.add.forEach(n=>{if(!c.letter&&!c.steps.some(s=>same(s.n,n)))c.steps.push({n,d:false})});
+  p.done.forEach(n=>{let f=c.steps.filter(s=>same(s.n,n));if(!f.length){f=[{n}];c.steps.push(f[0])}f.forEach(s=>{s.d=true;s.at=today()})});
+  if(p.place){c.place=p.place;c.next=''}if(p.next)c.next=p.next;
+  if(p.out){c.out=true;if(unchecked(c).length)warn.push(short(c)+': '+unchecked(c).join(', '))}});
+ save();if(warn.length)alert('⚠️ Написали «выдача», но не отмечено:\n'+warn.join('\n'));go('list')}
 function restore(){try{const d=JSON.parse($('t').value);if(!Array.isArray(d.cars))throw 0;if(confirm('Заменить все данные этой копией?')){S=d;save();go('list')}}catch(e){alert('Это не похоже на копию данных')}}
 tidy();render();sync();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view=='list'){tidy();render();if(Date.now()-last>3e5)sync()}});
 if(navigator.serviceWorker)navigator.serviceWorker.register('sw.js').catch(()=>{});
