@@ -46,7 +46,8 @@ function tidy(fresh){if(fresh||!link())S.cars.forEach(c=>{if(c.st=='active'&&(c.
 const find=()=>`<input inputmode="numeric" placeholder="Поиск по цифрам VIN" oninput="const v=this.value.trim();document.querySelectorAll('[data-v]').forEach(e=>e.hidden=!e.dataset.v.includes(v))">`;
 const plus=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString('sv')};
 let fd='',ctx=null,view='list',cur,q='',ask=false;
-const go=(v,id)=>{view=v;ask=false;if(!['addcar','review','edited'].includes(v))ctx=null;if(id)cur=S.cars.find(c=>c.id==id);render();scrollTo(0,0)};
+let pos=0;
+const go=(v,id)=>{if(view=='list')pos=scrollY;view=v;ask=false;if(!['addcar','review','edited'].includes(v))ctx=null;if(id)cur=S.cars.find(c=>c.id==id);render();const y=v=='list'?pos:0;scrollTo(0,y);if(y)setTimeout(()=>{if(view=='list')scrollTo(0,y)},150)};
 const btn=(t,a,cl='')=>`<button class="${cl}" onclick="${a}">${t}</button>`;
 const head=t=>`<div class="row">${['wait','arch','room','dict','backup'].includes(view)?btn('‹ Назад',"go('more')"):''}<h1>${t}</h1></div>`;
 const green=c=>c.zone||c.myZone;
