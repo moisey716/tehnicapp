@@ -40,7 +40,7 @@ const showPhoto=id=>photo('readonly',s=>s.get(id)).then(u=>{const i=$('ph');if(u
 function addPhoto(f){if(!f)return;const id=cur.id,i=new Image(),u=URL.createObjectURL(f);i.onload=()=>{const k=Math.min(1,1200/Math.max(i.width,i.height)),v=document.createElement('canvas');v.width=i.width*k;v.height=i.height*k;v.getContext('2d').drawImage(i,0,0,v.width,v.height);URL.revokeObjectURL(u);
  photo('readwrite',s=>s.put(v.toDataURL('image/jpeg',.75),id)).then(()=>showPhoto(id),()=>alert('Не удалось сохранить фото'))};i.onerror=()=>alert('Не удалось открыть фото');i.src=u}
 const dropPhoto=id=>photo('readwrite',s=>s.delete(id)).catch(()=>{});
-function tidy(){if(S.roomDays)S.cars=S.cars.filter(c=>{const old=c.st=='room'&&gap(c.gone,today())>=S.roomDays;if(old){dropPhoto(c.id);(S.skip=S.skip||{})[c.vin]=1}return !old});if(S.days)S.cars=S.cars.filter(c=>{const old=c.st=='arch'&&gap(c.gone,today())>=S.days;if(old)dropPhoto(c.id);return !old});
+function tidy(fresh){if(fresh||!link())S.cars.forEach(c=>{if(c.st=='active'&&(c.zone||c.myZone)&&c.date&&c.date<today()&&!/ШОУ\s*-?\s*РУМ/i.test(c.seller||'')){c.st='arch';c.gone=today();c.tab=c.date}});if(S.roomDays)S.cars=S.cars.filter(c=>{const old=c.st=='room'&&gap(c.gone,today())>=S.roomDays;if(old){dropPhoto(c.id);(S.skip=S.skip||{})[c.vin]=1}return !old});if(S.days)S.cars=S.cars.filter(c=>{const old=c.st=='arch'&&gap(c.gone,today())>=S.days;if(old)dropPhoto(c.id);return !old});
  S.cars.forEach(c=>c.steps.forEach(s=>{if(s.n=='ПСО-2'&&s.d&&gap(s.at,today())>10)s.d=false}));save()}
 let view='list',cur,q='',ask=false;
 const go=(v,id)=>{view=v;ask=false;if(id)cur=S.cars.find(c=>c.id==id);render();scrollTo(0,0)};
@@ -136,7 +136,7 @@ function merge(rows,say){const found={};rows.forEach(x=>{const vin=lat(String(x[
   if(c&&isRoom(c)&&n.seller&&!isRoom(n)){c.fromRoom=true;c.st='active';c.roomSet=0;c.tab=c.date='';c.myZone=false;c.place=c.place||'Шоурум';['Антикор',...(need2(c.model)?['ПСО-2']:[])].forEach(k=>{if(!c.steps.some(s=>s.n==k))c.steps.push({n:k,d:false})})}
   if(!c){c=newCar(n.model,n.vin);c.old=n.old;c.fromRoom=!!(S.skip||{})[n.vin]&&!isRoom(n);added++}else{if(c.st!='active'){if(n.date<=(c.tab||''))return;revive(c)}upd++}
   if(n.date!=c.tab){if(c.date&&c.date!=n.date)c.old=c.date;c.date=n.date}c.tab=n.date;c.time=n.time;if(n.seller)c.seller=n.seller;if(n.zone!==undefined)c.zone=!!n.zone;if(isRoom(c)&&!c.roomSet){c.roomSet=1;c.steps=c.steps.filter(s=>s.d||!['Антикор','ПСО-2'].includes(s.n))}});
- tidy();if(say)alert(`Новых машин: ${added}, проверено уже добавленных: ${upd}`);if(view=='list')render()}
+ tidy(true);if(say)alert(`Новых машин: ${added}, проверено уже добавленных: ${upd}`);if(view=='list')render()}
 const UK='peregon_url';let status='',last=0,busy=false;
 const link=()=>{try{return localStorage.getItem(UK)||''}catch(e){return ''}};
 function setStatus(t){status=t;const e=$('st');if(e)e.textContent=t}
