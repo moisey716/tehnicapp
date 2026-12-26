@@ -149,16 +149,19 @@ const taskCard=t=>{const late=!t.done&&t.at&&new Date(t.at)<new Date();return `<
  <div class="row" style="margin-top:8px">${btn(t.done?'Вернуть':'✅ Готово',`doneTask(${t.id})`,'g')}${t.at&&!t.done?btn('🔔 На iPhone',`remind(${t.id})`,'g'):''}${btn('🗑',`delTask(${t.id})`)}</div></div>`};
 let P=[],raw='';
 const ocrLib=()=>window.Tesseract?Promise.resolve():new Promise((ok,no)=>{const x=document.createElement('script');x.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';x.onload=ok;x.onerror=()=>{x.remove();no()};document.head.append(x)});
+async function enlarge(f){const b=await createImageBitmap(f),k=Math.max(1,Math.min(3,2000/b.width)),v=document.createElement('canvas');v.width=b.width*k;v.height=b.height*k;const g=v.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(b,0,0,v.width,v.height);return v}
 async function scan(files){if(!files.length)return;const say=t=>{const e=$('os');if(e)e.textContent=t};P=[];raw='';
  try{say('Загружаю распознавание, в первый раз это дольше…');await ocrLib();const w=await Tesseract.createWorker(['rus','eng']);
-  for(let i=0;i<files.length;i++){say(`Читаю фото ${i+1} из ${files.length}…`);const d=(await w.recognize(files[i])).data,t=d.text,size=await createImageBitmap(files[i]);raw+=t+'\n';readText(t)||readChat(d,size)}
+  for(let i=0;i<files.length;i++){say(`Читаю фото ${i+1} из ${files.length}…`);const size=await enlarge(files[i]),d=(await w.recognize(size)).data,t=d.text;raw+=t+'\n';readText(t)||readChat(d,size)}
   await w.terminate();go('review')}catch(e){say('Не удалось распознать. Проверьте интернет и попробуйте ещё раз.')}}
-const DOP=/антикор|сетк|ковр|коврик|брызг|шиномонтаж|резин|автошин|тониров|защит|сигнал|оклейк|брониров|керамик|полиров|набор|мишк|термос|щ[её]тк|компрессор|шинк/i;
-function readText(t){const lines=t.split('\n').map(x=>x.trim()).filter(Boolean);
+const fixOcr=l=>l.replace(/(ков\S*\s+в\s+)(canon|caлoн|can0n|cалон)/i,'$1салон').replace(/\bcanon\b/gi,'салон');
+const DOP=/антикор|сетк|ков[её]р|ковр|коврик|брызг|шиномонтаж|резин|автошин|тониров|защит|сигнал|оклейк|брониров|керамик|полиров|набор|мишк|термос|щ[её]тк|компрессор|шинк/i;
+function readText(t){const lines=t.split('\n').map(x=>fixOcr(x.trim())).filter(Boolean);
  let vin='';for(const w of t.split(/[^A-Za-zА-Яа-я0-9]+/)){const v=lat(w).replace(/[OQ]/g,'0').replace(/I/g,'1');if(/^(?=.*\d{4})[A-Z0-9]{17}$/.test(v)){vin=v;break}}
- if(vin){const c=S.cars.find(c=>c.vin==vin),brand=t.match(/(GEELY|JETOUR|GAC|EVOLUTE|OMODA|JAECOO|TENET|HONGQI|CHANGAN|VOYAH|SOLLERS|LIXIANG|I-SKY|I-SPACE)( [A-Za-z0-9-]{1,8})?/i);
-  const d=t.match(/выдача\D{0,5}(\d\d?)\.(\d\d)(?:\.(\d{4}))?(?:\s*в\s*(\d\d?)[.:](\d\d))?/i);
-  const items=lines.filter(l=>DOP.test(l)&&!/выдача|прошу|коллеги|@|тел\./i.test(l)).map(l=>l.replace(/^[\d\s.)|•*-]+/,'').replace(/[|]+$/,'').trim());
+ if(vin){let c=S.cars.find(c=>c.vin==vin);if(!c){const f=S.cars.filter(c=>c.vin.slice(-6)==vin.slice(-6)&&[...c.vin].filter((x,i)=>x!=vin[i]).length<=3);if(f.length==1){c=f[0];vin=c.vin}}
+  const brand=t.match(/(GEELY|JETOUR|GAC|EVOLUTE|OMODA|JAECOO|TENET|HONGQI|CHANGAN|VOYAH|SOLLERS|LIXIANG|I-SKY|I-SPACE)( [A-Za-z0-9-]{1,8})?/i);
+  const d=t.match(/выдача\D{0,5}(\d\d?)\.(\d\d)(?:\.(\d{4}))?(?:\s*в\s*(\d\d?)[.:](\d\d))?/i)||t.match(/(\d\d?)\.(\d\d)(?:\.(\d{4}))?\s*в\s*(\d\d?)[.:](\d\d)/i);
+  const items=lines.filter(l=>DOP.test(l)&&!/выдача|прошу|коллеги|@|тел\./i.test(l)).map(l=>l.replace(/^[\d\s.)|•*-]+/,'').replace(/[|:;]+$/,'').trim());
   P.push({letter:true,vin,model:c?c.model:brand?brand[0]:'Авто',date:d?`${d[3]||today().slice(0,4)}-${d[2]}-${d[1].padStart(2,'0')}`:'',time:d&&d[4]?d[4]+':'+d[5]:'',title:`${c?c.model:brand?brand[0]:'Новая машина'} · ${vin}`,info:'Письмо: допы, по одному в строке',text:[...new Set(items)].join('\n')});return}
  return false}
 const WORKS=[[/псо.?1/i,'ПСО-1'],[/псо.?2/i,'ПСО-2'],[/сетк/i,'Сетка в бампер'],[/шинк|шиномонт|шины|резин/i,'Шиномонтаж'],[/антикор/i,'Антикор'],[/защит/i,'Защита картера'],[/брызг/i,'Брызговики'],[/ковр/i,'Коврики'],[/сигнал|сигналк/i,'Сигнализация'],[/тонир/i,'Тонировка'],[/оклей|брониров/i,'Оклейка'],[/керамик/i,'Керамика'],[/дефлектор/i,'Дефлекторы']];
