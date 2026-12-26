@@ -33,7 +33,7 @@ const esc=s=>String(s||'').replace(/[&<>"]/g,x=>'&#'+x.charCodeAt(0)+';');
 const day=d=>d?d.slice(8)+'.'+d.slice(5,7):'';
 const today=()=>new Date().toLocaleDateString('sv');
 const gap=(a,b)=>(new Date(b)-new Date(a))/864e5;
-const stages=m=>['ПСО-1','Антикор',...(need2(m)?['ПСО-2']:[]),'Мойка','Полировка'].map(n=>({n,d:false}));
+const stages=m=>['ПСО-1',...(need2(m)?['ПСО-2']:[]),'Мойка','Полировка'].map(n=>({n,d:false}));
 function newCar(model,vin){const c={id:Date.now()+Math.random(),model,vin,date:'',time:'',place:'',note:'',st:'active',steps:stages(model)};S.cars.push(c);return c}
 const DB=new Promise((ok,no)=>{const o=indexedDB.open('peregon',1);o.onupgradeneeded=()=>o.result.createObjectStore('p');o.onsuccess=()=>ok(o.result);o.onerror=()=>no(o.error)});
 const photo=(mode,fn)=>DB.then(d=>new Promise((ok,no)=>{const t=d.transaction('p',mode),q=fn(t.objectStore('p'));t.oncomplete=()=>ok(q.result);t.onabort=t.onerror=()=>no(t.error)}));
@@ -142,7 +142,7 @@ function merge(rows,say){const found={};rows.forEach(x=>{const vin=lat(String(x[
   if(!p||date>=p.date||isRoom(p)&&!rm)found[vin]={vin,date,time:hhmm(x[3]),model:String(x[0]||'').trim(),seller:String(x[1]||'').trim(),zone:x[5],old:p&&p.date<date?p.date:p&&p.old};else if(!p.old||date>p.old)p.old=date});
  let added=0,upd=0;Object.values(found).filter(n=>n.date>=today()).forEach(n=>{let c=S.cars.find(c=>c.vin==n.vin);
   if(isRoom(n)&&(c?c.st=='room':(S.skip||{})[n.vin]))return;
-  if(c&&isRoom(c)&&n.seller&&!isRoom(n)){c.fromRoom=true;c.st='active';c.roomSet=0;c.tab=c.date='';c.myZone=false;c.place=c.place||'Шоурум';['Антикор',...(need2(c.model)?['ПСО-2']:[])].forEach(k=>{if(!c.steps.some(s=>s.n==k))c.steps.push({n:k,d:false})})}
+  if(c&&isRoom(c)&&n.seller&&!isRoom(n)){c.fromRoom=true;c.st='active';c.roomSet=0;c.tab=c.date='';c.myZone=false;c.place=c.place||'Шоурум';(need2(c.model)?['ПСО-2']:[]).forEach(k=>{if(!c.steps.some(s=>s.n==k))c.steps.push({n:k,d:false})})}
   if(!c){c=newCar(n.model,n.vin);c.old=n.old;c.fromRoom=!!(S.skip||{})[n.vin]&&!isRoom(n);added++}else{if(c.st!='active'){if(n.date<=(c.tab||''))return;revive(c)}upd++}
   if(n.date!=c.tab){if(c.date&&c.date!=n.date)c.old=c.date;c.date=n.date}c.tab=n.date;c.time=n.time;if(n.seller)c.seller=n.seller;if(n.zone!==undefined){if(n.zone&&(!c.zone||!c.place))c.place='Зона выдачи';c.zone=!!n.zone}if(isRoom(c)&&!c.roomSet){c.roomSet=1;c.steps=c.steps.filter(s=>s.d||!['Антикор','ПСО-2'].includes(s.n))}});
  tidy(true);if(say)alert(`Новых машин: ${added}, проверено уже добавленных: ${upd}`);if(view=='list')render()}
@@ -256,6 +256,7 @@ function addToCar(){const id=ctx,c=S.cars.find(c=>c.id==id),t=applyDict($('t').v
  if(!t.includes(short(c)))$('t').value=short(c)+' '+t;paste();if(view=='edited')ctx=id;else go('car',id)}
 const done=()=>ctx?go('car',ctx):go('list');
 function restore(){try{const d=JSON.parse($('t').value);if(!Array.isArray(d.cars))throw 0;if(confirm('Заменить все данные этой копией?')){S=d;save();go('list')}}catch(e){alert('Это не похоже на копию данных')}}
+if(!S.noAnti){S.cars.forEach(c=>{if(!c.letter)c.steps=c.steps.filter(x=>x.n!='Антикор'||x.d)});S.noAnti=1;save()}
 tidy();render();sync();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view=='list'){tidy();render();if(Date.now()-last>3e5)sync()}});
 if(navigator.serviceWorker)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
