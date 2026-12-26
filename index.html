@@ -45,7 +45,7 @@ function tidy(){if(S.roomDays)S.cars=S.cars.filter(c=>{const old=c.st=='room'&&g
 let view='list',cur,q='',ask=false;
 const go=(v,id)=>{view=v;ask=false;if(id)cur=S.cars.find(c=>c.id==id);render();scrollTo(0,0)};
 const btn=(t,a,cl='')=>`<button class="${cl}" onclick="${a}">${t}</button>`;
-const head=t=>`<div class="row">${['wait','arch','room','backup'].includes(view)?btn('‹ Назад',"go('more')"):''}<h1>${t}</h1></div>`;
+const head=t=>`<div class="row">${['wait','arch','room','dict','backup'].includes(view)?btn('‹ Назад',"go('more')"):''}<h1>${t}</h1></div>`;
 const green=c=>c.zone||c.myZone;
 const till=at=>{const d=new Date(at);d.setDate(d.getDate()+10);return day(d.toISOString().slice(0,10))};
 const isRoom=c=>/ШОУ\s*-?\s*РУМ/i.test(c.seller||'');
@@ -70,8 +70,8 @@ function render(){const m=$('m'),c=cur;
  if(view=='more'){const it=(i,t,act,v='')=>`<button class="item" onclick="${act}"><i>${i}</i><span>${t}</span><em>${v} ›</em></button>`;
  m.innerHTML=`<h1>Ещё</h1><div class="sec">Машины</div><div class="group">${it('⏳','Лист ожидания',"go('wait')",sorted('wait').length)}${it('📦','Архив',"go('arch')",sorted('arch').length)}${it('🏢','Архив шоурума',"go('room')",sorted('room').length)}</div>
  <div class="sec">Таблица</div><div class="group">${it('🔄','Обновить из таблицы',"link()?sync():connect()")}<label class="item"><i>📊</i><span>Загрузить файл .xlsx</span><em>›</em><input hidden type="file" accept=".xlsx" onchange="loadFile(this.files[0])"></label>${it('⚙️','Настроить связь','connect()')}</div><div id="st" class="mute">${status}</div>
- <div class="sec">Данные</div><div class="group">${it('💾','Резервная копия',"go('backup')")}</div>`}
- $('nav').innerHTML=[['list','Выдачи','☰'],['paste','Добавить','＋'],['shift','Смена','⇄'],['tasks','Заметки'+(due().length?' · '+due().length:''),'✎'],['more','Ещё','⋯']].map(t=>btn(`<span style="font-size:20px">${t[2]}</span><br>${t[1]}`,`go('${t[0]}')`,view==t[0]||(t[0]=='more'&&['wait','arch','room','backup'].includes(view))?'on':'')).join('');
+ <div class="sec">Данные</div><div class="group">${it('📖','Словарь',"go('dict')",dict().length)}${it('💾','Резервная копия',"go('backup')")}</div>`}
+ $('nav').innerHTML=[['list','Выдачи','☰'],['paste','Добавить','＋'],['shift','Смена','⇄'],['tasks','Заметки'+(due().length?' · '+due().length:''),'✎'],['more','Ещё','⋯']].map(t=>btn(`<span style="font-size:20px">${t[2]}</span><br>${t[1]}`,`go('${t[0]}')`,view==t[0]||(t[0]=='more'&&['wait','arch','room','dict','backup'].includes(view))?'on':'')).join('');
  if(view=='tasks')m.innerHTML=`<h1>Заметки</h1><textarea id="tt" rows="3" placeholder="Что нужно сделать?"></textarea><label>Когда напомнить (не обязательно)<input id="td" type="datetime-local"></label>${btn('Добавить','addTask()','p')}`
  +[...tasks()].sort((a,b)=>!!a.done-!!b.done||(a.at||'9').localeCompare(b.at||'9')).map(taskCard).join('');
  if(view=='car')m.innerHTML=`<div class="row">${btn('‹ Назад',"go('list')")}<h1>${esc(short(c))}</h1></div>`+`<div class="row"><b>${esc(c.model)}</b>${btn('Изменить',"go('edit')")}</div><div class="mute">${esc(c.vin)} · выдача ${day(c.date)||'не назначена'} ${esc(c.time)}</div>
@@ -90,6 +90,7 @@ function render(){const m=$('m'),c=cur;
  +`<details class="card"><summary>Распознанный текст</summary><div class="mute" style="white-space:pre-wrap">${esc(raw)}</div></details>`+(P.length?btn('Применить','applyScan()','p'):'');
  if(view=='shift'){m.innerHTML=head('Смена')+[['Общий чат',false],['Чат EVOLUTE',true]].map((g,i)=>`<b>${g[0]}</b><textarea id="t${i}" rows="12">${esc(handover(g[1]))}</textarea>${btn('Скопировать: '+g[0],`copy($('t${i}').value)`,'p')}`).join('')}
  if(view=='room')m.innerHTML=head('Шоурум')+`<label>Автоудаление через, дней (0 = никогда)<input type="number" min="0" value="${S.roomDays||0}" onchange="S.roomDays=Math.max(0,+this.value);save()"></label>`+sorted('room').map(c=>`<div class="card"><b>${esc(c.model)} · ${esc(short(c))}</b>${c.mats?'<div class="mute">✅ Ковры в машине</div>':'<div style="color:#ff6b6b;font-weight:700">🔴 Получить ковры!!</div>'}<div class="mute">В шоуруме с ${day(c.gone)}</div><div class="row" style="margin-top:8px">${c.mats?'':btn('Ковры получены',`mats(${c.id})`,'g')}${btn('Вернуть',`back(${c.id})`,'g')}${btn('🗑',`del(${c.id})`)}</div></div>`).join('');
+ if(view=='dict')m.innerHTML=head('Словарь')+`<div class="mute">Что приложение читает неверно или не знает, и чем это заменять.</div><input id="wa" placeholder="Как написано: canon"><input id="wb" placeholder="Как понимать: салон">${btn('Добавить','addWord()','p')}<div class="group">${dict().map((x,i)=>`<button class="item" onclick="delWord(${i})"><span>${esc(x[0])} → ${esc(x[1])}</span><em>🗑</em></button>`).join('')}</div>`;
  if(view=='wait'||view=='arch')m.innerHTML=head(view=='wait'?'Ожидание':'Архив')+(view=='arch'?`<label>Удалять навсегда через, дней (0 = никогда)<input type="number" min="0" value="${S.days}" onchange="S.days=Math.max(0,+this.value);save()"></label>`:'')
  +sorted(view).map(c=>`<div class="card"><b>${esc(c.model)} · ${esc(short(c))}</b>`+(view=='wait'?`<select onchange="park(${c.id},this.value)"><option value="">Куда поставили?</option>${PLACES.map(p=>`<option>${p}</option>`).join('')}</select><div class="row" style="margin-top:8px">${btn('Вернуть в список',`unwait(${c.id})`,'g')}</div>`:`<div class="row">${btn('Вернуть',`back(${c.id})`,'g')}${btn('Удалить',`del(${c.id})`,'g')}</div>`)+'</div>').join('');
  if(view=='backup')m.innerHTML=head('Копия')+`<div class="mute">Скопируйте текст и сохраните в Заметках. Для восстановления вставьте его сюда. Фото в копию не входят.</div><textarea id="t" rows="10">${esc(JSON.stringify(S))}</textarea>${btn('Скопировать',"copy($('t').value)",'p')}${btn('Восстановить','restore()')}`}
@@ -112,7 +113,7 @@ function del(id){if(confirm('Удалить все данные о машине 
 function apply(){const v=k=>$(k).value.trim();if(!v('vin'))return alert('Укажите VIN');if(v('date')!=cur.date&&cur.date)cur.old=cur.date;
  if(v('charge')!=(cur.charge||''))setCharge(cur,v('charge'));['model','vin','date','time','seller','note'].forEach(k=>cur[k]=v(k));cur.steps=v('steps').split('\n').map(x=>x.trim()).filter(Boolean).map(n=>cur.steps.find(s=>s.n==n)||{n,d:false});save();go('car')}
 function revive(c){if(c.st=='active')return;c.again=true;c.st='active';c.out=false;c.next='';c.zone=c.myZone=false;if(confirm(short(c)+': снова сделать мойку и полировку?'))c.steps.forEach(s=>{if(/Мойка|Полировка/.test(s.n))s.d=false})}
-function paste(){const text=$('t').value;let n=0;
+function paste(){const text=applyDict($('t').value);let n=0;
  text.split('\n').forEach(l=>{const v=lat(l).match(/\b(?=[A-Z]*\d)[A-Z0-9]{17}\b/);if(!v)return;const d=l.match(/(\d\d)\.(\d\d)\.(\d\d(?:\d\d)?)/),t=l.match(/\b\d{1,2}:\d\d\b/);
   let c=S.cars.find(c=>c.vin==v[0]);const model=l.split('\t')[0].trim();
   if(!c)c=newCar(l.includes('\t')?model:l.slice(0,v.index).trim(),v[0]);else revive(c);
@@ -159,7 +160,7 @@ const ocrLib=()=>window.Tesseract?Promise.resolve():new Promise((ok,no)=>{const 
 async function enlarge(f){const b=await createImageBitmap(f),k=Math.max(1,Math.min(3,2000/b.width)),v=document.createElement('canvas');v.width=b.width*k;v.height=b.height*k;const g=v.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(b,0,0,v.width,v.height);return v}
 async function scan(files){if(!files.length)return;const say=t=>{const e=$('os');if(e)e.textContent=t};P=[];raw='';
  try{say('Загружаю распознавание, в первый раз это дольше…');await ocrLib();const w=await Tesseract.createWorker(['rus','eng']);
-  for(let i=0;i<files.length;i++){say(`Читаю фото ${i+1} из ${files.length}…`);const size=await enlarge(files[i]),d=(await w.recognize(size)).data,t=d.text;raw+=t+'\n';readText(t)||readChat(d,size)}
+  for(let i=0;i<files.length;i++){say(`Читаю фото ${i+1} из ${files.length}…`);const size=await enlarge(files[i]),d=(await w.recognize(size)).data,t=applyDict(d.text);d.lines.forEach(l=>l.text=applyDict(l.text));raw+=t+'\n';readText(t)||readChat(d,size)}
   await w.terminate();go('review')}catch(e){say('Не удалось распознать. Проверьте интернет и попробуйте ещё раз.')}}
 const fixOcr=l=>l.replace(/(ков\S*\s+в\s+)(canon|caлoн|can0n|cалон)/i,'$1салон').replace(/\bcanon\b/gi,'салон');
 const DOP=/антикор|сетк|ков[её]р|ковр|коврик|брызг|шиномонтаж|резин|автошин|тониров|защит|сигнал|оклейк|брониров|керамик|полиров|набор|мишк|термос|щ[её]тк|компрессор|шинк/i;
@@ -191,14 +192,25 @@ const same=(step,name)=>{const w=WORKS.find(w=>w[1]==name);return w?w[0].test(st
 const unchecked=c=>todo(c);
 const summary=p=>{const c=S.cars.find(c=>c.vin==p.vin),add=[...p.add].filter(n=>!c.letter&&!c.steps.some(s=>same(s.n,n)));
  return [p.done.size&&'✅ '+[...p.done].join(', '),p.place&&'📍 '+p.place,add.length&&'➕ '+add.join(', '),p.next&&'➡️ дальше: '+p.next,p.out&&'🏁 выдача: проверить допы'].filter(Boolean).join(' · ')};
-function applyScan(){const warn=[];P.forEach((p,i)=>{if(!$('ck'+i).checked)return;const c=S.cars.find(c=>c.vin==p.vin)||newCar(p.model,p.vin);revive(c);
-  if(p.letter){c.letter=true;$('tx'+i).value.split('\n').map(x=>x.trim()).filter(Boolean).forEach(n=>{const k=n.toLowerCase();if(!c.steps.some(s=>k.startsWith(s.n.toLowerCase())))c.steps.push({n,d:false})});
+function applyScan(){const warn=[],learned=[];P.forEach((p,i)=>{if(!$('ck'+i).checked)return;const c=S.cars.find(c=>c.vin==p.vin)||newCar(p.model,p.vin);revive(c);
+  if(p.letter){c.letter=true;learned.push(...learn(p.text,$('tx'+i).value));$('tx'+i).value.split('\n').map(x=>x.trim()).filter(Boolean).forEach(n=>{const k=n.toLowerCase();if(!c.steps.some(s=>k.startsWith(s.n.toLowerCase())))c.steps.push({n,d:false})});
    if(p.date&&p.date!=c.date){if(c.date)c.old=c.date;c.date=p.date}if(p.time)c.time=p.time;return}
   p.add.forEach(n=>{if(!c.letter&&!c.steps.some(s=>same(s.n,n)))c.steps.push({n,d:false})});
   p.done.forEach(n=>{let f=c.steps.filter(s=>same(s.n,n));if(!f.length){f=[{n}];c.steps.push(f[0])}f.forEach(s=>{s.d=true;s.at=today()})});
   if(p.place){c.place=p.place;c.next=''}if(p.next)c.next=p.next;
   if(p.out){c.out=true;if(unchecked(c).length)warn.push(short(c)+': '+unchecked(c).join(', '))}});
- save();if(warn.length)alert('⚠️ Написали «выдача», но не отмечено:\n'+warn.join('\n'));go('list')}
+ save();if(learned.length)alert('Запомнил в словарь:\n'+learned.join('\n'));if(warn.length)alert('⚠️ Написали «выдача», но не отмечено:\n'+warn.join('\n'));go('list')}
+const dict=()=>S.dict||(S.dict=[]);
+const L='A-Za-zА-Яа-яЁё0-9';
+const applyDict=t=>dict().reduce((x,[a,b])=>x.replace(new RegExp(`(^|[^${L}])${a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}(?![${L}])`,'gi'),(m,p)=>p+b),t);
+const dist=(a,b)=>{let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const n=[i];for(let j=1;j<=b.length;j++)n[j]=Math.min(n[j-1]+1,p[j]+1,p[j-1]+(a[i-1]!=b[j-1]));p=n}return p[b.length]};
+function remember(a,b){a=a.trim().toLowerCase();b=b.trim();if(!a||!b||a==b.toLowerCase())return false;const e=dict().find(x=>x[0]==a);if(e)e[1]=b;else dict().push([a,b]);return true}
+// learn only likely misreadings, not changes of meaning
+function learn(was,now){const A=was.split('\n'),B=now.split('\n'),got=[];if(A.length!=B.length)return got;const words=x=>x.split(/\s+/).map(w=>w.replace(/^[^A-Za-zА-Яа-яЁё]+|[^A-Za-zА-Яа-яЁё]+$/g,''));
+ A.forEach((l,i)=>{const x=words(l),y=words(B[i]);if(x.length!=y.length)return;x.forEach((a,j)=>{const b=y[j];if(a.length<3||b.length<3)return;const latin=/^[a-z]+$/i.test(a)&&/^[а-яё]+$/i.test(b);
+  if((latin||a.length>3&&dist(a.toLowerCase(),b.toLowerCase())<=2)&&remember(a,b))got.push(a+' → '+b)})});return got}
+function addWord(){if(!remember($('wa').value,$('wb').value))return alert('Заполните оба поля разными словами');save();render()}
+function delWord(i){dict().splice(i,1);save();render()}
 function restore(){try{const d=JSON.parse($('t').value);if(!Array.isArray(d.cars))throw 0;if(confirm('Заменить все данные этой копией?')){S=d;save();go('list')}}catch(e){alert('Это не похоже на копию данных')}}
 tidy();render();sync();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view=='list'){tidy();render();if(Date.now()-last>3e5)sync()}});
 if(navigator.serviceWorker)navigator.serviceWorker.register('sw.js').catch(()=>{});
