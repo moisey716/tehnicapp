@@ -40,12 +40,12 @@ const showPhoto=id=>photo('readonly',s=>s.get(id)).then(u=>{const i=$('ph');if(u
 function addPhoto(f){if(!f)return;const id=cur.id,i=new Image(),u=URL.createObjectURL(f);i.onload=()=>{const k=Math.min(1,1200/Math.max(i.width,i.height)),v=document.createElement('canvas');v.width=i.width*k;v.height=i.height*k;v.getContext('2d').drawImage(i,0,0,v.width,v.height);URL.revokeObjectURL(u);
  photo('readwrite',s=>s.put(v.toDataURL('image/jpeg',.75),id)).then(()=>showPhoto(id),()=>alert('Не удалось сохранить фото'))};i.onerror=()=>alert('Не удалось открыть фото');i.src=u}
 const dropPhoto=id=>photo('readwrite',s=>s.delete(id)).catch(()=>{});
-function tidy(){if(S.days)S.cars=S.cars.filter(c=>{const old=c.st=='arch'&&gap(c.gone,today())>=S.days;if(old)dropPhoto(c.id);return !old});
+function tidy(){if(S.roomDays)S.cars=S.cars.filter(c=>{const old=c.st=='room'&&gap(c.gone,today())>=S.roomDays;if(old){dropPhoto(c.id);(S.skip=S.skip||{})[c.vin]=1}return !old});if(S.days)S.cars=S.cars.filter(c=>{const old=c.st=='arch'&&gap(c.gone,today())>=S.days;if(old)dropPhoto(c.id);return !old});
  S.cars.forEach(c=>c.steps.forEach(s=>{if(s.n=='ПСО-2'&&s.d&&gap(s.at,today())>10)s.d=false}));save()}
-let view='list',cur,q='';
-const go=(v,id)=>{view=v;if(id)cur=S.cars.find(c=>c.id==id);render();scrollTo(0,0)};
+let view='list',cur,q='',ask=false;
+const go=(v,id)=>{view=v;ask=false;if(id)cur=S.cars.find(c=>c.id==id);render();scrollTo(0,0)};
 const btn=(t,a,cl='')=>`<button class="${cl}" onclick="${a}">${t}</button>`;
-const head=t=>`<div class="row">${['wait','arch','backup'].includes(view)?btn('‹ Назад',"go('more')"):''}<h1>${t}</h1></div>`;
+const head=t=>`<div class="row">${['wait','arch','room','backup'].includes(view)?btn('‹ Назад',"go('more')"):''}<h1>${t}</h1></div>`;
 const green=c=>c.zone||c.myZone;
 const till=at=>{const d=new Date(at);d.setDate(d.getDate()+10);return day(d.toISOString().slice(0,10))};
 const isRoom=c=>/ШОУ\s*-?\s*РУМ/i.test(c.seller||'');
@@ -56,31 +56,32 @@ const bat=c=>c.charge?`🔋 ${esc(c.charge)}% (${day(c.chargeAt)})`:'';
 function item(c){const left=todo(c),p=c.steps.find(s=>s.n=='ПСО-2'&&s.d);
  return `<div class="card${green(c)?' done':''}" style="display:flex;gap:10px" onclick="go('car',${c.id})"><img data-id="${c.id}" hidden alt="" style="width:72px;height:72px;flex:none;object-fit:cover;border-radius:10px"><div style="flex:1;min-width:0"><div class="row"><b>${esc(c.model)} · ${esc(short(c))}</b><b>${day(c.date)} ${esc(c.time)}${c.old?` (${day(c.old)})`:''}</b></div>
  ${green(c)?'<b>✓ В зоне выдачи</b>':''}<div class="mute">${c.seller?'Продавец: '+esc(c.seller):''}</div><div class="mute">${bat(c)}</div><div class="mute">${esc(c.place||'Место не указано')}${c.again?' · повторная продажа':''}</div><div class="mute">${left.length?'Осталось: '+esc(left.join(', ')):'Всё готово'}</div>${c.note?`<div class="mute">${esc(c.note)}</div>`:''}${c.memo?`<div class="mute">📝 ${esc(c.memo)}</div>`:''}
- ${c.next?`<div class="mute">➡️ Дальше: ${esc(c.next)}</div>`:''}${c.out&&unchecked(c).length?`<div class="warn">⚠️ Выдача, не отмечено: ${esc(unchecked(c).join(', '))}</div>`:''}
+ ${c.fromRoom?'<div class="mute"><b>Из шоурума</b></div>':''}${c.fuel||ev(c)?'':'<div class="mute">⛽ заправка не отмечена</div>'}${c.next?`<div class="mute">➡️ Дальше: ${esc(c.next)}</div>`:''}${c.out&&unchecked(c).length?`<div class="warn">⚠️ Выдача, не отмечено: ${esc(unchecked(c).join(', '))}</div>`:''}
  ${p&&c.date&&gap(p.at,c.date)>10?'<div class="warn">ПСО-2 истечёт до выдачи</div>':''}</div></div>`}
 const thumbs=()=>document.querySelectorAll('img[data-id]').forEach(i=>photo('readonly',s=>s.get(+i.dataset.id)).then(u=>{if(u){i.src=u;i.hidden=false}}).catch(()=>{}));
 const byDate=(a,b)=>((a.date||'9')+a.time.padStart(5,'0')).localeCompare((b.date||'9')+b.time.padStart(5,'0'));
 const sorted=st=>S.cars.filter(c=>c.st==st).sort(byDate);
-function list(){const a=sorted('active').filter(c=>(q?short(c).includes(q):locOf(c.model)==S.loc||!locOf(c.model)));
+function fill(){const a=sorted('active').filter(c=>(q?short(c).includes(q):locOf(c.model)==S.loc||!locOf(c.model)));
  $('list').innerHTML=a.map(item).join('')||'<div class="card mute">Машин нет. Нажмите «Обновить» или вкладку «Добавить».</div>';thumbs()}
 function render(){const m=$('m'),c=cur;
  if(view=='list'){m.innerHTML=`<div class="row"><h1>Выдачи</h1>${btn('↻ Обновить','link()?sync():connect()')}</div><div id="st" class="mute">${status}</div>${due().length?btn('🔔 Задачи на сегодня и просроченные: '+due().length,"go('tasks')"):''}
  <div class="row">${[1,2,3,4].map(i=>btn('Лок. '+i,`S.loc=${i};save();render()`,'g '+(S.loc==i?'on':''))).join('')}</div>
- <input inputmode="numeric" placeholder="Поиск по цифрам VIN" value="${esc(q)}" oninput="q=this.value.trim();list()"><div id="list" style="display:contents"></div>`;list()}
+ <input inputmode="numeric" placeholder="Поиск по цифрам VIN" value="${esc(q)}" oninput="q=this.value.trim();fill()"><div id="list" style="display:contents"></div>`;fill()}
  if(view=='more'){const it=(i,t,act,v='')=>`<button class="item" onclick="${act}"><i>${i}</i><span>${t}</span><em>${v} ›</em></button>`;
- m.innerHTML=`<h1>Ещё</h1><div class="sec">Машины</div><div class="group">${it('⏳','Лист ожидания',"go('wait')",sorted('wait').length)}${it('📦','Архив',"go('arch')",sorted('arch').length)}</div>
+ m.innerHTML=`<h1>Ещё</h1><div class="sec">Машины</div><div class="group">${it('⏳','Лист ожидания',"go('wait')",sorted('wait').length)}${it('📦','Архив',"go('arch')",sorted('arch').length)}${it('🏢','Архив шоурума',"go('room')",sorted('room').length)}</div>
  <div class="sec">Таблица</div><div class="group">${it('🔄','Обновить из таблицы',"link()?sync():connect()")}<label class="item"><i>📊</i><span>Загрузить файл .xlsx</span><em>›</em><input hidden type="file" accept=".xlsx" onchange="loadFile(this.files[0])"></label>${it('⚙️','Настроить связь','connect()')}</div><div id="st" class="mute">${status}</div>
  <div class="sec">Данные</div><div class="group">${it('💾','Резервная копия',"go('backup')")}</div>`}
- $('nav').innerHTML=[['list','Выдачи','☰'],['paste','Добавить','＋'],['shift','Смена','⇄'],['tasks','Заметки'+(due().length?' · '+due().length:''),'✎'],['more','Ещё','⋯']].map(t=>btn(`<span style="font-size:20px">${t[2]}</span><br>${t[1]}`,`go('${t[0]}')`,view==t[0]||(t[0]=='more'&&['wait','arch','backup'].includes(view))?'on':'')).join('');
+ $('nav').innerHTML=[['list','Выдачи','☰'],['paste','Добавить','＋'],['shift','Смена','⇄'],['tasks','Заметки'+(due().length?' · '+due().length:''),'✎'],['more','Ещё','⋯']].map(t=>btn(`<span style="font-size:20px">${t[2]}</span><br>${t[1]}`,`go('${t[0]}')`,view==t[0]||(t[0]=='more'&&['wait','arch','room','backup'].includes(view))?'on':'')).join('');
  if(view=='tasks')m.innerHTML=`<h1>Заметки</h1><textarea id="tt" rows="3" placeholder="Что нужно сделать?"></textarea><label>Когда напомнить (не обязательно)<input id="td" type="datetime-local"></label>${btn('Добавить','addTask()','p')}`
  +[...tasks()].sort((a,b)=>!!a.done-!!b.done||(a.at||'9').localeCompare(b.at||'9')).map(taskCard).join('');
  if(view=='car')m.innerHTML=`<div class="row">${btn('‹ Назад',"go('list')")}<h1>${esc(short(c))}</h1></div>`+`<div class="row"><b>${esc(c.model)}</b>${btn('Изменить',"go('edit')")}</div><div class="mute">${esc(c.vin)} · выдача ${day(c.date)||'не назначена'} ${esc(c.time)}</div>
  <img id="ph" hidden alt="Фото машины" style="width:100%;border-radius:16px">
  <div class="mute">Продавец: ${esc(c.seller)||'не указан'}</div>
  ${ev(c)||c.charge?`<label>Зарядка, % ${c.charge?'(от '+day(c.chargeAt)+')':''}<input type="number" inputmode="numeric" min="0" max="100" value="${esc(c.charge)}" onchange="setCharge(cur,this.value);save()"></label>`:''}
+ <div class="group"><button class="item" onclick="fuel()"><i>${c.fuel?'✅':'⛽'}</i><span>Заправка 5–6 л</span><em style="color:var(--${c.fuel?'ok':'warn'})">${c.fuel?'заправлена '+day(c.fuel):'не отмечена'}</em></button></div>
  <label>Где машина<select onchange="cur.place=this.value;save()"><option value="">не указано</option>${[...new Set([...PLACES,c.place].filter(Boolean))].map(p=>`<option ${p==c.place?'selected':''}>${esc(p)}</option>`).join('')}</select></label>
  ${[['Этапы и допы',false],['Мойка и полировка',true]].map(([name,wash])=>`<div class="sec">${name}</div><div class="group">${c.steps.map((x,i)=>/^(мойка|полировка)$/i.test(x.n)!=wash?'':`<button class="item" onclick="tog(${i})"><i>${x.d?'✅':'⬜️'}</i><span>${esc(x.n)}</span><em style="color:var(--${x.d?'ok':'warn'})">${x.d?'готово'+(x.n=='ПСО-2'&&x.at?' до '+till(x.at):''):'осталось'}</em></button>`).join('')}</div>`).join('')}
- ${c.note?`<div class="card">${esc(c.note)}</div>`:''}<label>Мои пометки<textarea rows="3" placeholder="Например: брызги лежат в машине" oninput="cur.memo=this.value;save()">${esc(c.memo)}</textarea></label><button id="cap" class="p" onclick="caption()">Скопировать подпись к фото</button>${c.zone?'<div class="card done">✓ В зоне выдачи (по таблице)</div>':btn(c.myZone?'Убрать из зоны выдачи':'В зоне выдачи','zone()')}<div class="row">${btn('Выдана','issue()','g')}${btn('Отказ клиента','refuse()','g')}</div>`;
+ ${c.note?`<div class="card">${esc(c.note)}</div>`:''}<label>Мои пометки<textarea rows="3" placeholder="Например: брызги лежат в машине" oninput="cur.memo=this.value;save()">${esc(c.memo)}</textarea></label><button id="cap" class="p" onclick="caption()">Скопировать подпись к фото</button>${isRoom(c)?(ask?`<div class="card"><b>Ковры в машине?</b><div class="row" style="margin-top:8px">${btn('Да','toRoom(true)','g p')}${btn('Нет','toRoom(false)','g')}</div></div>`:btn('В шоуруме','ask=true;render()','p')):`${c.zone?'<div class="card done">✓ В зоне выдачи (по таблице)</div>':btn(c.myZone?'Убрать из зоны выдачи':'В зоне выдачи','zone()')}<div class="row">${btn('Выдана','issue()','g')}${btn('Отказ клиента','refuse()','g')}</div>`}`;
  if(view=='car'||view=='edit')showPhoto(c.id);
  if(view=='edit')m.innerHTML=`<h1>Изменить</h1><img id="ph" hidden alt="Фото машины" style="width:100%;border-radius:16px"><div class="group"><label class="item"><i>📷</i><span>Добавить или заменить фото</span><em>›</em><input hidden type="file" accept="image/*" onchange="addPhoto(this.files[0])"></label></div>`+[['model','Марка и модель'],['vin','VIN'],['date','Дата выдачи','date'],['time','Время','time'],['seller','Продавец'],['charge','Зарядка, %','number'],['note','Заметка']].map(f=>`<label>${f[1]}<input id="${f[0]}" type="${f[2]||'text'}" value="${esc(c[f[0]])}"></label>`).join('')
  +`<label>Этапы и допы, по одному в строке<textarea id="steps" rows="9">${esc(c.steps.map(s=>s.n).join('\n'))}</textarea></label>${btn('Сохранить','apply()','p')}${btn('Отмена',"go('car')")}`;
@@ -88,10 +89,11 @@ function render(){const m=$('m'),c=cur;
  if(view=='review')m.innerHTML=head('Проверьте')+(P.map((p,i)=>{const info=p.letter?p.info:summary(p);return `<div class="card"><label style="flex-direction:row;align-items:center;font-size:16px;color:var(--ink)"><input type="checkbox" id="ck${i}" ${info?'checked':''} style="width:22px;height:22px">${esc(p.title)}</label><div class="mute">${esc(info||'Изменений нет')}</div>${p.letter?`<textarea id="tx${i}" rows="7">${esc(p.text)}</textarea>`:''}</div>`}).join('')||'<div class="card mute">Машины не найдены</div>')
  +`<details class="card"><summary>Распознанный текст</summary><div class="mute" style="white-space:pre-wrap">${esc(raw)}</div></details>`+(P.length?btn('Применить','applyScan()','p'):'');
  if(view=='shift'){m.innerHTML=head('Смена')+[['Общий чат',false],['Чат EVOLUTE',true]].map((g,i)=>`<b>${g[0]}</b><textarea id="t${i}" rows="12">${esc(handover(g[1]))}</textarea>${btn('Скопировать: '+g[0],`copy($('t${i}').value)`,'p')}`).join('')}
+ if(view=='room')m.innerHTML=head('Шоурум')+`<label>Автоудаление через, дней (0 = никогда)<input type="number" min="0" value="${S.roomDays||0}" onchange="S.roomDays=Math.max(0,+this.value);save()"></label>`+sorted('room').map(c=>`<div class="card"><b>${esc(c.model)} · ${esc(short(c))}</b>${c.mats?'<div class="mute">✅ Ковры в машине</div>':'<div style="color:#ff6b6b;font-weight:700">🔴 Получить ковры!!</div>'}<div class="mute">В шоуруме с ${day(c.gone)}</div><div class="row" style="margin-top:8px">${c.mats?'':btn('Ковры получены',`mats(${c.id})`,'g')}${btn('Вернуть',`back(${c.id})`,'g')}${btn('🗑',`del(${c.id})`)}</div></div>`).join('');
  if(view=='wait'||view=='arch')m.innerHTML=head(view=='wait'?'Ожидание':'Архив')+(view=='arch'?`<label>Удалять навсегда через, дней (0 = никогда)<input type="number" min="0" value="${S.days}" onchange="S.days=Math.max(0,+this.value);save()"></label>`:'')
  +sorted(view).map(c=>`<div class="card"><b>${esc(c.model)} · ${esc(short(c))}</b>`+(view=='wait'?`<select onchange="park(${c.id},this.value)"><option value="">Куда поставили?</option>${PLACES.map(p=>`<option>${p}</option>`).join('')}</select><div class="row" style="margin-top:8px">${btn('Вернуть в список',`unwait(${c.id})`,'g')}</div>`:`<div class="row">${btn('Вернуть',`back(${c.id})`,'g')}${btn('Удалить',`del(${c.id})`,'g')}</div>`)+'</div>').join('');
  if(view=='backup')m.innerHTML=head('Копия')+`<div class="mute">Скопируйте текст и сохраните в Заметках. Для восстановления вставьте его сюда. Фото в копию не входят.</div><textarea id="t" rows="10">${esc(JSON.stringify(S))}</textarea>${btn('Скопировать',"copy($('t').value)",'p')}${btn('Восстановить','restore()')}`}
-const line=c=>{const left=todo(c).join(', ');return [`🚗 ${c.model.replace(/^(GAC|JETOUR|EVOLUTE|CHANGAN|HONGQI|VOYAH|OMODA|GEELY|JAECOO|TENET|LIXIANG|SOLLERS)\s+/i,'')} ${short(c)}`,isRoom(c)&&'🏢 готовится в шоурум',c.place&&'📍 '+c.place,left?'🔧 осталось: '+left:'✅ по допам готова',(c.note||c.memo)&&'📝 заметка: '+[c.note,c.memo].filter(Boolean).join('; ').replace(/\n/g,' '),c.charge&&`🔋 заряд ${c.charge}%`,c.date&&`🕒 выдача ${day(c.date)}${c.time?' в '+c.time:''}`].filter(Boolean).join('\n')};
+const line=c=>{const left=todo(c).join(', ');return [`🚗 ${c.model.replace(/^(GAC|JETOUR|EVOLUTE|CHANGAN|HONGQI|VOYAH|OMODA|GEELY|JAECOO|TENET|LIXIANG|SOLLERS)\s+/i,'')} ${short(c)}`,c.place&&'📍 '+c.place,left?'🔧 осталось: '+left:'✅ по допам готова',(c.note||c.memo)&&'📝 заметка: '+[c.note,c.memo].filter(Boolean).join('; ').replace(/\n/g,' '),c.charge&&`🔋 заряд ${c.charge}%`,c.date&&`🕒 выдача ${day(c.date)}${c.time?' в '+c.time:''}`].filter(Boolean).join('\n')};
 function handover(evo){const a=S.cars.filter(c=>locOf(c.model)==S.loc&&/EVOLUTE|I-SPACE|I-SKY/.test(lat(c.model))==evo&&(c.st=='active'||c.st=='base')).sort(byDate);
  const room=c=>c.place=='Шоурум'||isRoom(c)&&!!(c.place||c.note||c.memo),out=a.filter(c=>c.st=='active'&&!room(c)&&!isRoom(c)&&(c.place||c.note||c.memo||c.charge||c.date==today()));
  return [['',out],['🏢 ШОУ РУМ:',a.filter(room)]].filter(g=>g[1].length).map(g=>(g[0]?g[0]+'\n\n':'')+g[1].map(line).join('\n\n')).join('\n\n')}
@@ -101,6 +103,9 @@ function caption(){const t=short(cur);navigator.clipboard.writeText(t).then(()=>
 function issue(){if(confirm('Машина выдана?')){cur.tab=cur.date||cur.tab;cur.st='arch';cur.gone=today();save();go('list')}}
 function refuse(){if(confirm('Клиент отказался?')){cur.tab=cur.date||cur.tab;cur.st='wait';cur.zone=cur.myZone=false;cur.date=cur.time=cur.old='';save();go('wait')}}
 function park(id,p){if(!p)return;const c=S.cars.find(c=>c.id==id);c.place=p;c.st='base';save();render()}
+function fuel(){cur.fuel=cur.fuel?'':today();save();render()}
+function toRoom(m){cur.st='room';cur.mats=m;cur.gone=today();cur.tab=cur.date||cur.tab;ask=false;save();go('list')}
+function mats(id){S.cars.find(c=>c.id==id).mats=true;save();render()}
 function unwait(id){const c=S.cars.find(c=>c.id==id);c.st='active';if(!c.date&&c.tab)c.date=c.tab;save();render()}
 function back(id){S.cars.find(c=>c.id==id).st='active';save();render()}
 function del(id){if(confirm('Удалить все данные о машине навсегда?')){S.cars=S.cars.filter(c=>c.id!=id);dropPhoto(id);save();render()}}
@@ -123,10 +128,12 @@ const hhmm=v=>{if(typeof v!='number')return (String(v||'').match(/\d{1,2}:\d\d/)
 async function loadFile(f){if(!f)return;try{await lib()}catch(e){return alert('Нет связи: не удалось загрузить модуль чтения Excel')}
  let rows;try{const w=XLSX.read(await f.arrayBuffer());const sh=w.Sheets['График выдач'];if(!sh)return alert('В файле нет листа «График выдач»');rows=XLSX.utils.sheet_to_json(sh,{header:1,raw:true})}catch(e){return alert('Не удалось прочитать файл')}
  merge(rows,true)}
-function merge(rows,say){const found={};rows.forEach(x=>{const vin=lat(String(x[4]||'')).trim(),date=isoDate(x[2]);if(!/^(?=.*\d)[A-Z0-9]{17}$/.test(vin)||!date)return;const p=found[vin];
-  if(!p||date>=p.date)found[vin]={vin,date,time:hhmm(x[3]),model:String(x[0]||'').trim(),seller:String(x[1]||'').trim(),zone:x[5],old:p&&p.date<date?p.date:p&&p.old};else if(!p.old||date>p.old)p.old=date});
+function merge(rows,say){const found={};rows.forEach(x=>{const vin=lat(String(x[4]||'')).trim(),date=isoDate(x[2]);if(!/^(?=.*\d)[A-Z0-9]{17}$/.test(vin)||!date)return;const p=found[vin],rm=/ШОУ\s*-?\s*РУМ/i.test(String(x[1]||''));if(p&&rm&&!isRoom(p))return;
+  if(!p||date>=p.date||isRoom(p)&&!rm)found[vin]={vin,date,time:hhmm(x[3]),model:String(x[0]||'').trim(),seller:String(x[1]||'').trim(),zone:x[5],old:p&&p.date<date?p.date:p&&p.old};else if(!p.old||date>p.old)p.old=date});
  let added=0,upd=0;Object.values(found).filter(n=>n.date>=today()).forEach(n=>{let c=S.cars.find(c=>c.vin==n.vin);
-  if(!c){c=newCar(n.model,n.vin);c.old=n.old;added++}else{if(c.st!='active'){if(n.date<=(c.tab||''))return;revive(c)}upd++}
+  if(isRoom(n)&&(c?c.st=='room':(S.skip||{})[n.vin]))return;
+  if(c&&isRoom(c)&&n.seller&&!isRoom(n)){c.fromRoom=true;c.st='active';c.roomSet=0;c.tab=c.date='';c.myZone=false;c.place=c.place||'Шоурум';['Антикор',...(need2(c.model)?['ПСО-2']:[])].forEach(k=>{if(!c.steps.some(s=>s.n==k))c.steps.push({n:k,d:false})})}
+  if(!c){c=newCar(n.model,n.vin);c.old=n.old;c.fromRoom=!!(S.skip||{})[n.vin]&&!isRoom(n);added++}else{if(c.st!='active'){if(n.date<=(c.tab||''))return;revive(c)}upd++}
   if(n.date!=c.tab){if(c.date&&c.date!=n.date)c.old=c.date;c.date=n.date}c.tab=n.date;c.time=n.time;if(n.seller)c.seller=n.seller;if(n.zone!==undefined)c.zone=!!n.zone;if(isRoom(c)&&!c.roomSet){c.roomSet=1;c.steps=c.steps.filter(s=>s.d||!['Антикор','ПСО-2'].includes(s.n))}});
  tidy();if(say)alert(`Новых машин: ${added}, проверено уже добавленных: ${upd}`);if(view=='list')render()}
 const UK='peregon_url';let status='',last=0,busy=false;
@@ -166,7 +173,8 @@ function readText(t){const lines=t.split('\n').map(x=>fixOcr(x.trim())).filter(B
  return false}
 const WORKS=[[/псо.?1/i,'ПСО-1'],[/псо.?2/i,'ПСО-2'],[/сетк/i,'Сетка в бампер'],[/шинк|шиномонт|шины|резин/i,'Шиномонтаж'],[/антикор/i,'Антикор'],[/защит/i,'Защита картера'],[/брызг/i,'Брызговики'],[/ковр/i,'Коврики'],[/сигнал|сигналк/i,'Сигнализация'],[/тонир/i,'Тонировка'],[/оклей|брониров/i,'Оклейка'],[/керамик/i,'Керамика'],[/дефлектор/i,'Дефлекторы']];
 const works=t=>WORKS.filter(w=>w[0].test(t)).map(w=>w[1]);
-const placeOf=t=>/стекляш|дэн|оклей/i.test(t)?'Стекляшка':/антикор/i.test(t)?'Антикор':/мойк/i.test(t)?'Мойка':/полиров/i.test(t)?'Полировка':/доп|сетк|шинк|защит|брызг/i.test(t)?'Допка':'';
+const WASH=/мойк|люкс|пена|губка|обезжир/i;
+const placeOf=t=>WASH.test(t)?'Мойка':/стекляш|дэн|оклей/i.test(t)?'Стекляшка':/антикор/i.test(t)?'Антикор':/мойк/i.test(t)?'Мойка':/полиров/i.test(t)?'Полировка':/доп|сетк|шинк|защит|брызг/i.test(t)?'Допка':'';
 // one message ends with its time stamp
 function readChat(data,size){const msgs=[];let buf=[];const end=()=>{if(buf.length)msgs.push({text:buf.map(l=>l.text).join(' '),mine:Math.min(...buf.map(l=>l.x))>size.width*.3});buf=[]};
  data.lines.filter(l=>l.bbox.y0>size.height*.12&&l.bbox.y1<size.height*.91).forEach(l=>{const time=/\b\d{1,2}:\d\d\b/,text=l.text.replace(time,'').trim();if(text)buf.push({text,x:l.bbox.x0});if(time.test(l.text))end()});end();
@@ -175,7 +183,7 @@ function readChat(data,size){const msgs=[];let buf=[];const end=()=>{if(buf.leng
   asked=null;if(t.includes('?'))return;
   let p=P.find(p=>p.vin==car.vin);if(!p){p={vin:car.vin,title:`${car.model} · ${short(car)}`,done:new Set(),add:new Set(),place:'',next:'',out:false};P.push(p)}
   if(/не\s+(готов|сделан)|будет готов|когда готов|по готовности/i.test(t))return;
-  const done=/готов|сделан|сделал|забирай|забирать/i.test(t)||!mine&&/выдач/i.test(t)&&!/выдач\S*\s*(завтра|сегодня|в\s*\d|\d)/i.test(t);
+  const done=/готов|сделан|сделал|забирай|забирать/i.test(t)||!mine&&!WASH.test(t)&&/выдач/i.test(t)&&!/выдач\S*\s*(завтра|сегодня|в\s*\d|\d)/i.test(t);
   if(done){const [before,...rest]=t.split(/вези\S*|гони\S*|перегон\S*|дальше|далее|затем|потом|(?:готов\S*|сделан\S*)[\s,.!-]+(?=(?:в|на)\s)/i),after=rest.join(' ');works(before).forEach(n=>p.done.add(n));if(after){p.next=placeOf(after);works(after).forEach(n=>{p.done.delete(n);p.add.add(n)})}if(/выдач/i.test(t))p.out=true;if(/моисеев/i.test(t)&&placeOf(before))p.place=placeOf(before)}
   else if(mine)p.place=placeOf(t)||p.place;
   else{asked=p;works(t).forEach(n=>p.add.add(n))}})}
