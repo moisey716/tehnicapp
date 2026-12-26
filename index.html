@@ -172,8 +172,13 @@ async function scan(files){if(!files.length)return;const say=t=>{const e=$('os')
   for(let i=0;i<files.length;i++){say(`Читаю фото ${i+1} из ${files.length}…`);const size=await enlarge(files[i]),d=(await w.recognize(size)).data,t=applyDict(d.text);d.lines.forEach(l=>l.text=applyDict(l.text));raw+=t+'\n';readText(t)||readChat(d,size)}
   await w.terminate();if(ctx){const c=S.cars.find(c=>c.id==ctx);P=P.filter(p=>p.letter||p.vin==c.vin).map(p=>{if(!p.letter)return p;const other=p.vin.slice(-6)!=c.vin.slice(-6);return {...p,vin:c.vin,model:c.model,off:other,title:(other?'⚠️ В письме другой VIN: ':'')+c.model+' · '+short(c)}})}go('review')}catch(e){say('Не удалось распознать. Проверьте интернет и попробуйте ещё раз.')}}
 const fixOcr=l=>l.replace(/(ков\S*\s+в\s+)(canon|caлoн|can0n|cалон)/i,'$1салон').replace(/\bcanon\b/gi,'салон');
-const DOP=/антикор|сетк|ков[её]р|ковр|коврик|брызг|шиномонтаж|резин|автошин|тониров|защит|сигнал|оклейк|брониров|керамик|полиров|набор|мишк|термос|щ[её]тк|компрессор|шинк/i;
-function dopItems(lines){const out=[];let list=false,last=false;
+const DOP=/пл[её]нк|решетк|антикор|сетк|ков[её]р|ковр|коврик|брызг|шиномонтаж|резин|автошин|тониров|защит|сигнал|оклейк|брониров|керамик|полиров|набор|мишк|термос|щ[её]тк|компрессор|шинк/i;
+// a list written in one paragraph, separated by commas
+function inlineItems(lines){let t=lines.join(' ').split(/выдача|с уважением/i).find(p=>(p.match(/,/g)||[]).length>=2&&DOP.test(p));if(!t)return null;
+ const m=t.match(/по\s+доп\S*|по\s+до\b\s*:?|доп\S*\s*:|[A-HJ-NPR-Z0-9]{17}/gi);if(m){const last=m[m.length-1];t=t.slice(t.lastIndexOf(last)+last.length)}
+ const out=t.split(/[,;]|\+\s*(?=шин)/i).map(x=>x.replace(/^[\s.:–-]+|[\s.]+$/g,'').replace(/\s+/g,' ')).filter(x=>x.length>2);
+ return out.filter(x=>DOP.test(x)).length>=2?out.map(x=>x[0].toUpperCase()+x.slice(1)):null}
+function dopItems(lines){const one=inlineItems(lines);if(one)return one;const out=[];let list=false,last=false;
  lines.forEach(l=>{if(/с уважением|отдельный заказ|^выдача|@|тел\.|моб\./i.test(l)){list=last=false;return}
   if(/^(по\s*до|доп|список|прошу взять)[^:]{0,40}:?$/i.test(l)){list=true;last=false;return}
   const num=/^\d{1,2}[.)]\s*\D/.test(l),x=l.replace(/^(\d{1,2}[.)]|[•*|-])\s*/,'').replace(/[|:;]+$/,'').trim();
@@ -183,11 +188,11 @@ function readText(t){const lines=t.split('\n').map(x=>fixOcr(x.trim())).filter(B
  let vin='';for(const w of t.split(/[^A-Za-zА-Яа-я0-9]+/)){const v=lat(w).replace(/[OQ]/g,'0').replace(/I/g,'1');if(/^(?=.*\d{4})[A-Z0-9]{17}$/.test(v)){vin=v;break}}
  if(vin){let c=S.cars.find(c=>c.vin==vin);if(!c){const f=S.cars.filter(c=>c.vin.slice(-6)==vin.slice(-6)&&[...c.vin].filter((x,i)=>x!=vin[i]).length<=3);if(f.length==1){c=f[0];vin=c.vin}}
   const brand=t.match(/(GEELY|JETOUR|GAC|EVOLUTE|OMODA|JAECOO|TENET|HONGQI|CHANGAN|VOYAH|SOLLERS|LIXIANG|I-SKY|I-SPACE)( [A-Za-z0-9-]{1,8})?/i);
-  const d=t.match(/выдача\D{0,5}(\d\d?)[./](\d\d)(?:\.(\d{4}))?(?:\s*в\s*(\d\d?)[.:](\d\d))?/i)||t.match(/(\d\d?)[./](\d\d)(?:\.(\d{4}))?\s*в\s*(\d\d?)[.:](\d\d)/i);
+  const d=t.match(/выдача\D{0,5}(\d\d?)[./,](\d\d)(?:[.,/](\d{4}))?(?:\s*в\s*(\d\d?)[.:](\d\d))?/i)||t.match(/(\d\d?)[./,](\d\d)(?:[.,/](\d{4}))?\s*в\s*(\d\d?)[.:](\d\d)/i);
   const items=dopItems(lines);
   P.push({letter:true,vin,model:c?c.model:brand?brand[0]:'Авто',date:d?`${d[3]||today().slice(0,4)}-${d[2]}-${d[1].padStart(2,'0')}`:'',time:d&&d[4]?d[4]+':'+d[5]:'',title:`${c?c.model:brand?brand[0]:'Новая машина'} · ${vin}`,info:'Письмо: допы, по одному в строке',text:[...new Set(items)].join('\n')});return}
  return false}
-const WORKS=[[/псо.?1/i,'ПСО-1'],[/псо.?2/i,'ПСО-2'],[/сетк/i,'Сетка в бампер'],[/шинк|шиномонт|шины|резин/i,'Шиномонтаж'],[/антикор/i,'Антикор'],[/защит(?!ная сетк|а сетк)/i,'Защита картера'],[/брызг/i,'Брызговики'],[/ковр/i,'Коврики'],[/сигнал|сигналк/i,'Сигнализация'],[/тонир/i,'Тонировка'],[/оклей|брониров/i,'Оклейка'],[/керамик/i,'Керамика'],[/дефлектор/i,'Дефлекторы']];
+const WORKS=[[/псо.?1/i,'ПСО-1'],[/псо.?2/i,'ПСО-2'],[/сетк/i,'Сетка в бампер'],[/шинк|шиномонт|шины|резин/i,'Шиномонтаж'],[/антикор/i,'Антикор'],[/защит(?!ная сетк|а сетк)/i,'Защита картера'],[/брызг/i,'Брызговики'],[/ковр/i,'Коврики'],[/сигнал|сигналк/i,'Сигнализация'],[/тонир/i,'Тонировка'],[/оклей|брониров|пл[её]нк/i,'Оклейка'],[/керамик/i,'Керамика'],[/дефлектор/i,'Дефлекторы']];
 const works=t=>WORKS.filter(w=>w[0].test(t)).map(w=>w[1]);
 const WASH=/мойк|люкс|пена|губка|обезжир/i;
 const placeOf=t=>WASH.test(t)?'Мойка':/стекляш|дэн|оклей/i.test(t)?'Стекляшка':/антикор/i.test(t)?'Антикор':/мойк/i.test(t)?'Мойка':/полиров/i.test(t)?'Полировка':/доп|сетк|шинк|защит|брызг/i.test(t)?'Допка':'';
