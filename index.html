@@ -167,10 +167,10 @@ const taskCard=t=>{const late=!t.done&&t.at&&new Date(t.at)<new Date();return `<
 let P=[],raw='';
 const ocrLib=()=>window.Tesseract?Promise.resolve():new Promise((ok,no)=>{const x=document.createElement('script');x.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';x.onload=ok;x.onerror=()=>{x.remove();no()};document.head.append(x)});
 async function enlarge(f){const b=await createImageBitmap(f),k=Math.max(1,Math.min(3,2000/b.width)),v=document.createElement('canvas');v.width=b.width*k;v.height=b.height*k;const g=v.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(b,0,0,v.width,v.height);return v}
-async function scan(files){if(!files.length)return;const say=t=>{const e=$('os');if(e)e.textContent=t};P=[];raw='';
+async function scan(files){if(!files.length)return;let step='';const say=t=>{step=t;const e=$('os');if(e)e.textContent=t};P=[];raw='';
  try{say('Загружаю распознавание, в первый раз это дольше…');await ocrLib();const w=await Tesseract.createWorker(['rus','eng']);
   for(let i=0;i<files.length;i++){say(`Читаю фото ${i+1} из ${files.length}…`);const size=await enlarge(files[i]),d=(await w.recognize(size)).data,t=applyDict(d.text);d.lines.forEach(l=>l.text=applyDict(l.text));raw+=t+'\n';readText(t)||readChat(d,size)}
-  await w.terminate();if(ctx){const c=S.cars.find(c=>c.id==ctx);P=P.filter(p=>p.letter||p.vin==c.vin).map(p=>{if(!p.letter)return p;const other=p.vin.slice(-6)!=c.vin.slice(-6);return {...p,vin:c.vin,model:c.model,off:other,title:(other?'⚠️ В письме другой VIN: ':'')+c.model+' · '+short(c)}})}go('review')}catch(e){say('Не удалось распознать. Проверьте интернет и попробуйте ещё раз.')}}
+  await w.terminate();if(ctx){const c=S.cars.find(c=>c.id==ctx);P=P.filter(p=>p.letter||p.vin==c.vin).map(p=>{if(!p.letter)return p;const other=p.vin.slice(-6)!=c.vin.slice(-6);return {...p,vin:c.vin,model:c.model,off:other,title:(other?'⚠️ В письме другой VIN: ':'')+c.model+' · '+short(c)}})}go('review')}catch(e){say(`Не удалось распознать. Шаг: ${step} Ошибка: ${e&&(e.message||e.type)||String(e||'загрузка не удалась')}`)}}
 const fixOcr=l=>l.replace(/(ков\S*\s+в\s+)(canon|caлoн|can0n|cалон)/i,'$1салон').replace(/\bcanon\b/gi,'салон');
 const DOP=/пл[её]нк|решетк|антикор|сетк|ков[её]р|ковр|коврик|брызг|шиномонтаж|резин|автошин|тониров|защит|сигнал|оклейк|брониров|керамик|полиров|набор|мишк|термос|щ[её]тк|компрессор|шинк/i;
 // a list written in one paragraph, separated by commas
