@@ -24,7 +24,7 @@ const KEY='peregon1',$=id=>document.getElementById(id);
 let S={cars:[],loc:4,days:30};try{S=JSON.parse(localStorage.getItem(KEY))||S}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('Не удалось сохранить данные на телефоне')}};
 const BR=[[/GAC|JETOUR|SOUEAST|VOTOUR|EVOLUTE|DASHING|I-SPACE|I-SKY|UMO/,4],[/CHANGAN|DEEPAL|HONGQI|VOYAH/,3],[/OMODA|GEELY|JEELY|COOLRAY|NORDCROSS|JAECOO|JELAND/,2],[/TENET|LIXIANG|SOLLERS/,1]];
-const PLACES=['ЦС','Буфер/демо','За мото','Фасад АЦ1','Допка','Антикор','Мойка','Мойка ЦС','Полировка','Шоурум','Зона выдачи','Ремзона','Шиномонтаж','Оклейка про','Стекляшка','У штаба'];
+const PLACES=['ЦС','Буфер/демо','За мото','Фасад АЦ1','На рекламе','Допка','Антикор','Мойка','Мойка ЦС','Полировка','Шоурум','Зона выдачи','Ремзона','Шиномонтаж','Оклейка про','Стекляшка','У штаба'];
 const lat=s=>s.toUpperCase().replace(/[АВЕКМНОРСТХ]/g,c=>'ABEKMHOPCTX'['АВЕКМНОРСТХ'.indexOf(c)]);
 const locOf=m=>(BR.find(b=>b[0].test(lat(m)))||[0,0])[1];
 const need2=m=>/JETOUR|DASHING|SOUEAST|VOTOUR|OMODA|JAECOO|JELAND/.test(lat(m));
@@ -190,7 +190,7 @@ function readText(t){const lines=t.split('\n').map(x=>fixOcr(x.trim())).filter(B
   const brand=t.match(/(GEELY|JETOUR|GAC|EVOLUTE|OMODA|JAECOO|TENET|HONGQI|CHANGAN|VOYAH|SOLLERS|LIXIANG|I-SKY|I-SPACE)( [A-Za-z0-9-]{1,8})?/i);
   const d=t.match(/выдача\D{0,5}(\d\d?)[./,](\d\d)(?:[.,/](\d{4}))?(?:\s*в\s*(\d\d?)[.:](\d\d))?/i)||t.match(/(\d\d?)[./,](\d\d)(?:[.,/](\d{4}))?\s*в\s*(\d\d?)[.:](\d\d)/i);
   const items=dopItems(lines);
-  P.push({letter:true,vin,model:c?c.model:brand?brand[0]:'Авто',date:d?`${d[3]||today().slice(0,4)}-${d[2]}-${d[1].padStart(2,'0')}`:'',time:d&&d[4]?d[4]+':'+d[5]:'',title:`${c?c.model:brand?brand[0]:'Новая машина'} · ${vin}`,info:'Письмо: допы, по одному в строке',text:[...new Set(items)].join('\n')});return}
+  P.push({letter:true,vin,model:c?c.model:brand?brand[0]:'Авто',date:d?`${d[3]||today().slice(0,4)}-${d[2]}-${d[1].padStart(2,'0')}`:'',time:d&&d[4]?d[4]+':'+d[5]:'',title:`${c?c.model:brand?brand[0]:'Новая машина'} · ${vin}`,info:'Письмо: допы, по одному в строке',text:[...new Set(items)].join('\n')});return true}
  return false}
 const WORKS=[[/псо.?1/i,'ПСО-1'],[/псо.?2/i,'ПСО-2'],[/сетк/i,'Сетка в бампер'],[/шинк|шиномонт|шины|резин/i,'Шиномонтаж'],[/антикор/i,'Антикор'],[/защит(?!ная сетк|а сетк)/i,'Защита картера'],[/брызг/i,'Брызговики'],[/ковр/i,'Коврики'],[/сигнал|сигналк/i,'Сигнализация'],[/тонир/i,'Тонировка'],[/оклей|брониров|пл[её]нк/i,'Оклейка'],[/керамик/i,'Керамика'],[/дефлектор/i,'Дефлекторы']];
 const works=t=>WORKS.filter(w=>w[0].test(t)).map(w=>w[1]);
@@ -202,7 +202,7 @@ function readChat(data,size){const msgs=[];let buf=[];const end=()=>{if(buf.leng
  let asked=null;msgs.forEach(({text:t,mine})=>{const car=S.cars.find(c=>c.st!='arch'&&new RegExp('(^|\\D)'+short(c)+'(\\D|$)').test(t));
   if(!car){if(asked&&!/\?|не |готов/i.test(t))works(t).forEach(n=>asked.add.add(n));else asked=null;return}
   asked=null;if(t.includes('?'))return;
-  let p=P.find(p=>p.vin==car.vin);if(!p){p={vin:car.vin,model:car.model,title:`${car.model} · ${short(car)}`,done:new Set(),add:new Set(),place:'',next:'',out:false};P.push(p)}
+  let p=P.find(p=>p.vin==car.vin);if(p&&p.letter)return;if(!p){p={vin:car.vin,model:car.model,title:`${car.model} · ${short(car)}`,done:new Set(),add:new Set(),place:'',next:'',out:false};P.push(p)}
   if(/не\s+(готов|сделан)|будет готов|когда готов|по готовности/i.test(t))return;
   const done=/готов|сделан|сделал|забирай|забирать/i.test(t)||!mine&&!WASH.test(t)&&/выдач/i.test(t)&&!/выдач\S*\s*(завтра|сегодня|в\s*\d|\d)/i.test(t);
   if(done){const [before,...rest]=t.split(/вези\S*|гони\S*|перегон\S*|дальше|далее|затем|потом|(?:готов\S*|сделан\S*)[\s,.!-]+(?=(?:в|на)\s)/i),after=rest.join(' ');works(before).forEach(n=>p.done.add(n));if(after){p.next=placeOf(after);works(after).forEach(n=>{p.done.delete(n);p.add.add(n)})}if(/выдач/i.test(t))p.out=true;if(/моисеев/i.test(t)&&placeOf(before))p.place=placeOf(before)}
