@@ -24,7 +24,7 @@ const KEY='peregon1',$=id=>document.getElementById(id);
 let S={cars:[],loc:4,days:30};try{S=JSON.parse(localStorage.getItem(KEY))||S}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('Не удалось сохранить данные на телефоне')}};
 const BR=[[/GAC|JETOUR|SOUEAST|VOTOUR|EVOLUTE|DASHING|I-SPACE|I-SKY|UMO/,4],[/CHANGAN|DEEPAL|HONGQI|VOYAH/,3],[/OMODA|GEELY|JEELY|COOLRAY|NORDCROSS|JAECOO|JELAND/,2],[/TENET|LIXIANG|SOLLERS/,1]];
-const PLACES=['ЦС','Буфер/демо','За мото','Допка','Антикор','Мойка','Мойка ЦС','Полировка','Шоурум','Зона выдачи','Ремзона','Шиномонтаж','Оклейка про','Стекляшка','У штаба'];
+const PLACES=['ЦС','Буфер/демо','За мото','Фасад АЦ1','Допка','Антикор','Мойка','Мойка ЦС','Полировка','Шоурум','Зона выдачи','Ремзона','Шиномонтаж','Оклейка про','Стекляшка','У штаба'];
 const lat=s=>s.toUpperCase().replace(/[АВЕКМНОРСТХ]/g,c=>'ABEKMHOPCTX'['АВЕКМНОРСТХ'.indexOf(c)]);
 const locOf=m=>(BR.find(b=>b[0].test(lat(m)))||[0,0])[1];
 const need2=m=>/JETOUR|DASHING|SOUEAST|VOTOUR|OMODA|JAECOO|JELAND/.test(lat(m));
